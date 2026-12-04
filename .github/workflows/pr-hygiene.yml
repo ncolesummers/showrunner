@@ -1,0 +1,56 @@
+name: PR hygiene
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    name: PR hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Run the base branch's copy of the script, so a PR cannot loosen its own check.
+      - name: Take the check script from the base branch
+        run: |
+          if git cat-file -e "${BASE_SHA}:scripts/pr-hygiene.sh" 2>/dev/null; then
+            git show "${BASE_SHA}:scripts/pr-hygiene.sh" > "${RUNNER_TEMP}/pr-hygiene.sh"
+          else
+            cp scripts/pr-hygiene.sh "${RUNNER_TEMP}/pr-hygiene.sh"
+          fi
+          chmod +x "${RUNNER_TEMP}/pr-hygiene.sh"
+
+      - name: Check size, description, and gates
+        id: check
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: '"${RUNNER_TEMP}/pr-hygiene.sh"'
+
+      - name: Label gate changes
+        if: always() && steps.check.outputs.gates_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create gates-changed --color B60205 --description "Touches a verification gate" --force
+          gh pr edit "$PR_NUMBER" --add-label gates-changed
