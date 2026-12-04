@@ -1,0 +1,28 @@
+name: Task
+description: One PR of work, filed as a sub-issue of a Feature.
+type: Task
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true when this is merged. One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: journey
+    attributes:
+      label: Journey and SLI
+      description: The file in docs/journeys/ and the SLI this touches, or None.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: The failing test or check that will pass.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: After filing, set the parent, the milestone, Priority, Effort, and blocked-by links in stack order.

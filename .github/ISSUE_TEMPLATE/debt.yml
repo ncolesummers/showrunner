@@ -1,0 +1,29 @@
+name: Debt
+description: Something that slows future work.
+type: Task
+labels: [debt]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: The smell, and where it is.
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: Cost
+      description: What it slows down or puts at risk.
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: Fix
+      description: The smallest change that removes it.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: After filing, set Priority and Effort.

@@ -1,0 +1,35 @@
+name: Feature
+description: A change in behavior. One parent issue per deliverable, one Task sub-issue per PR.
+type: Feature
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What a user or operator can do afterward. One or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: journey
+    attributes:
+      label: Journey and SLI
+      description: The file in docs/journeys/ and the SLI this touches.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance test
+      description: The failing test that will pass when this is done.
+    validations:
+      required: true
+  - type: textarea
+    id: telemetry
+    attributes:
+      label: Telemetry
+      description: Wide events added or changed, and the fields that matter.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: After filing, set the milestone, Priority, and Effort. Add one sub-issue per PR, with blocked-by links in stack order.
