@@ -70,7 +70,7 @@ func TestReadyz(t *testing.T) {
 }
 
 func TestReadyzUnavailable(t *testing.T) {
-	t.Skip()
+	t.Parallel()
 
 	handler := gateway.New(slog.New(slog.DiscardHandler), func(context.Context) error { return errors.New("nats down") })
 
