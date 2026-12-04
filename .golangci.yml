@@ -1,0 +1,108 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - contextcheck
+    - cyclop
+    - depguard
+    - dupl
+    - errcheck
+    - errorlint
+    - forbidigo
+    - funlen
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - noctx
+    - nolintlint
+    - revive
+    - sloglint
+    - staticcheck
+    - thelper
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+  settings:
+    cyclop:
+      max-complexity: 12
+    dupl:
+      threshold: 120
+    funlen:
+      lines: 80
+      statements: 50
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+    sloglint:
+      no-mixed-args: true
+      static-msg: true
+      key-naming-case: snake
+    depguard:
+      rules:
+        engine-purity:
+          list-mode: lax
+          files:
+            - "**/internal/engine/**"
+          deny:
+            - pkg: database/sql
+              desc: engines do no I/O; move this to access/
+            - pkg: github.com/jackc/pgx
+              desc: engines do no I/O; move this to access/
+            - pkg: github.com/nats-io
+              desc: engines do no I/O; move this to manager/
+            - pkg: net
+              desc: engines do no I/O
+            - pkg: os
+              desc: engines do no I/O
+            - pkg: io/fs
+              desc: engines do no I/O
+        stdlib-first:
+          list-mode: lax
+          files:
+            - $all
+          deny:
+            - pkg: github.com/pkg/errors
+              desc: use errors and fmt.Errorf with %w
+            - pkg: github.com/sirupsen/logrus
+              desc: use log/slog
+            - pkg: go.uber.org/zap
+              desc: use log/slog
+            - pkg: github.com/stretchr/testify
+              desc: use the testing package and hand-written fakes
+            - pkg: github.com/golang/mock
+              desc: use hand-written fakes
+            - pkg: go.uber.org/mock
+              desc: use hand-written fakes
+            - pkg: github.com/gorilla/mux
+              desc: use net/http.ServeMux
+            - pkg: github.com/gin-gonic/gin
+              desc: use net/http
+            - pkg: io/ioutil
+              desc: use io and os
+  exclusions:
+    generated: lax
+    rules:
+      - path: _test\.go
+        linters:
+          - cyclop
+          - dupl
+          - funlen
+          - gosec
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ncolesummers/showrunner
