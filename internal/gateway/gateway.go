@@ -3,19 +3,34 @@
 package gateway
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
 )
 
-// New returns the gateway's HTTP handler.
-func New(logger *slog.Logger) http.Handler {
+// New returns the gateway's HTTP handler. ready reports whether the
+// gateway's dependencies are reachable.
+func New(logger *slog.Logger, ready func(context.Context) error) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		if _, err := io.WriteString(w, `{"status":"ok"}`); err != nil {
-			logger.ErrorContext(r.Context(), "write healthz response", "error", err)
+		writeStatus(w, r, logger, "ok")
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		if err := ready(r.Context()); err != nil {
+			logger.WarnContext(r.Context(), "gateway not ready", "error", err)
+			writeStatus(w, r, logger, "unavailable")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
 		}
+		writeStatus(w, r, logger, "ok")
 	})
 	return mux
+}
+
+func writeStatus(w http.ResponseWriter, r *http.Request, logger *slog.Logger, status string) {
+	w.Header().Set("Content-Type", "application/json")
+	if _, err := io.WriteString(w, `{"status":"`+status+`"}`); err != nil {
+		logger.ErrorContext(r.Context(), "write status response", "error", err)
+	}
 }

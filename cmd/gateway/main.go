@@ -32,7 +32,7 @@ func run(logger *slog.Logger) error {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           gateway.New(logger),
+		Handler:           gateway.New(logger, func(context.Context) error { return nil }),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
