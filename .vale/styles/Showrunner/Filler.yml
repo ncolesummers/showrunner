@@ -1,0 +1,21 @@
+extends: existence
+message: "Cut '%s'. Say the specific thing."
+level: error
+ignorecase: true
+tokens:
+  - comprehensive
+  - robust
+  - seamless(?:ly)?
+  - leverag(?:e|es|ed|ing)
+  - delve
+  - cutting[- ]edge
+  - state[- ]of[- ]the[- ]art
+  - best[- ]in[- ]class
+  - world[- ]class
+  - powerful
+  - simply
+  - very
+  - in order to
+  - it is (?:important|worth) (?:to note|noting)
+  - please note
+  - as mentioned (?:above|earlier)

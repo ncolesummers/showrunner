@@ -1,0 +1,30 @@
+min_version: 2.0.0
+
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: "*.go"
+      run: make fmt-check
+    lint:
+      glob: "*.go"
+      run: make lint
+    test:
+      glob: "*.go"
+      run: make test
+    docs:
+      glob: "*.md"
+      run: make docs-lint
+
+commit-msg:
+  commands:
+    message:
+      run: scripts/check-commit-msg.sh {1}
+
+pre-push:
+  parallel: true
+  commands:
+    race:
+      run: make cover
+    vuln:
+      run: make vuln
