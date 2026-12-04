@@ -13,7 +13,7 @@ Who starts this journey, and what they do to start it. One or two sentences.
 
 What happens, in order, as the actor sees it. Name the subsystem that handles each step.
 
-1. First step.
+1. First step, and the subsystem that handles it.
 2. Second step.
 
 ## Wide events
