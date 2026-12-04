@@ -27,4 +27,4 @@ go run ./cmd/gateway
 2. Run `gh extension install github/gh-stack` and `gh skill install github/gh-stack`.
 3. In repository settings, turn on secret scanning with push protection.
 4. Add a ruleset on `main`: require the `make check`, `govulncheck`, `actionlint`, and `PR hygiene` checks, require linear history, and allow squash merges only.
-5. Create the labels `debt`, `reliability`, and `large-ok`.
+5. Create the labels `debt`, `reliability`, `large-ok`, and `re-review`.
