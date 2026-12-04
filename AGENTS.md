@@ -73,6 +73,7 @@ web/                       React app, embedded in the gateway binary
 - Stack order: contract, migration, engine, access, manager, UI.
 - Refactors, renames, and generated code get their own PR. Tests ship with the code they cover.
 - Every PR leaves `main` green and deployable.
+- The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label for another pass.
 
 ## Writing
 
