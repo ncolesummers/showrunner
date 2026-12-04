@@ -18,8 +18,7 @@ go run ./cmd/gateway
 
 ## How work lands
 
-- Rules for contributors and agents: [AGENTS.md](AGENTS.md)
-- What the automated reviewer checks: [REVIEW.md](REVIEW.md)
+- Rules for contributors, agents, and the automated reviewer: [AGENTS.md](AGENTS.md)
 - Decisions: [docs/adr/](docs/adr/)
 
 ## One-time repo setup

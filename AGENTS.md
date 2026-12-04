@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Rules for any agent working in this repo. Humans follow them too. `REVIEW.md` holds what the reviewer checks.
+Rules for any agent working in this repo. Humans follow them too. The automated reviewer checks every PR against this file.
 
 ## Commands
 
@@ -95,4 +95,4 @@ When an SLO's error budget is spent, take `reliability` issues before features.
 
 ## Gates
 
-These files judge the work, so a PR that changes them gets flagged for the owner: `.github/`, `.claude/`, `.vale/`, `scripts/`, `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, `DESIGN.md`, `.golangci.yml`, `lefthook.yml`, `Makefile`, `.coverage-floor`.
+These files judge the work, so a PR that changes them gets flagged for the owner: `.github/`, `.claude/`, `.vale/`, `scripts/`, `AGENTS.md`, `DESIGN.md`, `.golangci.yml`, `lefthook.yml`, `Makefile`, `.coverage-floor`. Do not add a `CLAUDE.md`: Claude Code would read it in place of this file.
