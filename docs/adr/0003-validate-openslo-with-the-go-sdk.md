@@ -18,7 +18,7 @@ Use `github.com/OpenSLO/go-sdk`, pinned in `go.mod`, from a test only.
 - OpenSLO files live in `slo/`, one file per SLO, with the `.yaml` extension.
 - `slo/` holds OpenSLO files, the Go test, and Markdown. The test fails on any other file, such as `.yml`, `.YAML`, or `.json`, so no SLO goes unvalidated. It skips dotfiles, which editors and the OS create.
 - `slo/slo_test.go` decodes and validates every `.yaml` file under `slo/`. It fails on a file that does not parse, repeats a key, has an unknown field, or breaks an OpenSLO rule.
-- It also fails on a file that holds anything other than exactly one object of kind SLO, and on any reference to another object. OpenSLO names every reference with a key ending in `Ref`, such as `indicatorRef`, `alertPolicyRef`, or `metricSourceRef`, and the test rejects all of them. Each file stands alone.
+- It also fails on a file that holds anything other than exactly one `openslo/v1` object of kind SLO, and on any reference to another object. OpenSLO names every reference with a key ending in `Ref`, such as `indicatorRef`, `alertPolicyRef`, or `metricSourceRef`, and the test rejects all of them. Each file stands alone.
 - `make check` and `make test` already run `go test ./...`, so there is no new Make target and no new binary in `./bin`.
 - The same function is tested against broken files written to a temporary directory. No broken file is committed.
 - No package outside `slo/` imports the SDK. It does not ship in any service binary.

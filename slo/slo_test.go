@@ -88,7 +88,7 @@ func validateFile(path string) error {
 	if err := checkLayout(objects); err != nil {
 		return err
 	}
-	return checkInline(docs[0])
+	return checkInline(docs)
 }
 
 func decodeStrict(content []byte) ([]any, error) {
@@ -108,14 +108,17 @@ func decodeStrict(content []byte) ([]any, error) {
 	}
 }
 
-// checkLayout enforces the first rule ADR 3 adds on top of OpenSLO: one SLO
-// per file.
+// checkLayout enforces the first rule ADR 3 adds on top of OpenSLO: one
+// openslo/v1 SLO per file.
 func checkLayout(objects []openslo.Object) error {
 	if len(objects) != 1 {
 		return fmt.Errorf("holds %d OpenSLO objects, want exactly one", len(objects))
 	}
 	if kind := objects[0].GetKind(); kind != openslo.KindSLO {
 		return fmt.Errorf("holds a %s, want an SLO", kind)
+	}
+	if version := objects[0].GetVersion(); version != openslo.VersionV1 {
+		return fmt.Errorf("is %s, want %s", version, openslo.VersionV1)
 	}
 	return nil
 }
@@ -124,8 +127,11 @@ func checkLayout(objects []openslo.Object) error {
 // reference to another object is a key ending in "Ref", such as indicatorRef
 // or alertPolicyRef, so this walks the raw document and not the SDK's types,
 // and still catches a reference kind that a later OpenSLO version adds.
-func checkInline(doc any) error {
-	refs := findRefs(doc, "")
+func checkInline(docs []any) error {
+	var refs []string
+	for _, doc := range docs {
+		refs = append(refs, findRefs(doc, "")...)
+	}
 	slices.Sort(refs)
 	errs := make([]error, 0, len(refs))
 	for _, ref := range refs {
@@ -213,6 +219,28 @@ spec:
     - target: 0.99
 `
 
+const v1alphaSLO = `apiVersion: openslo/v1alpha
+kind: SLO
+metadata:
+  name: loot-delivery
+spec:
+  service: loot
+  indicator:
+    thresholdMetric:
+      source: clickhouse
+      queryType: query
+      query: SELECT release_latency_ms FROM events
+  timeWindows:
+    - unit: Day
+      count: 28
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - target: 0.99
+      op: lte
+      value: 5000
+`
+
 const validService = `apiVersion: openslo/v1
 kind: Service
 metadata:
@@ -284,6 +312,16 @@ func TestValidateDir(t *testing.T) {
 			name:    "indicator by reference",
 			files:   map[string]string{"loot-delivery.yaml": refSLO},
 			wantErr: "spec.indicatorRef is not supported",
+		},
+		{
+			name:    "empty document before an SLO",
+			files:   map[string]string{"loot-delivery.yaml": "---\n---\n" + validSLO},
+			wantErr: "unsupported openslo.Version",
+		},
+		{
+			name:    "older OpenSLO version",
+			files:   map[string]string{"loot-delivery.yaml": v1alphaSLO},
+			wantErr: "is openslo/v1alpha, want openslo/v1",
 		},
 		{
 			name:    "alert policy by reference",
