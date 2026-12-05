@@ -2,7 +2,7 @@ name: PR hygiene
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions: {}
 
@@ -13,6 +13,8 @@ concurrency:
 jobs:
   hygiene:
     name: PR hygiene
+    # Drafts are still being written. Check when the PR is marked ready.
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
