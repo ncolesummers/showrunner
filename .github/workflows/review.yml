@@ -37,7 +37,7 @@ jobs:
       - uses: anthropics/claude-code-action@8691f69327002595490e21392d8cf8d0308763df # v1, 2026-12-03
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          prompt: "/code-review low --comment ${{ github.event.pull_request.number }}"
+          prompt: "/code-review --comment ${{ github.event.pull_request.number }}"
           claude_args: |
             --model claude-opus-5-5
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
