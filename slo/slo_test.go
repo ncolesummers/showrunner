@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/OpenSLO/go-sdk/pkg/openslo"
+	v1 "github.com/OpenSLO/go-sdk/pkg/openslo/v1"
 	"github.com/OpenSLO/go-sdk/pkg/openslosdk"
 )
 
@@ -26,8 +28,13 @@ func validateDir(dir string) error {
 		if d.IsDir() {
 			return nil
 		}
-		switch filepath.Ext(path) {
+		ext := filepath.Ext(path)
+		switch strings.ToLower(ext) {
 		case ".yaml":
+			if ext != ".yaml" {
+				errs = append(errs, fmt.Errorf("%s: use the lowercase .yaml extension", path))
+				break
+			}
 			if err := validateFile(path); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", path, err))
 			}
@@ -53,7 +60,41 @@ func validateFile(path string) error {
 	if len(objects) == 0 {
 		return errors.New("no OpenSLO objects")
 	}
-	return openslosdk.Validate(objects...)
+	if err := openslosdk.Validate(objects...); err != nil {
+		return err
+	}
+	return checkLayout(objects)
+}
+
+// checkLayout enforces the rules ADR 3 adds on top of OpenSLO: one SLO per
+// file, with its indicators defined inline.
+func checkLayout(objects []openslo.Object) error {
+	if len(objects) != 1 {
+		return fmt.Errorf("holds %d OpenSLO objects, want exactly one", len(objects))
+	}
+	if kind := objects[0].GetKind(); kind != openslo.KindSLO {
+		return fmt.Errorf("holds a %s, want an SLO", kind)
+	}
+
+	var spec v1.SLOSpec
+	switch slo := objects[0].(type) {
+	case v1.SLO:
+		spec = slo.Spec
+	case *v1.SLO:
+		spec = slo.Spec
+	default:
+		return fmt.Errorf("unsupported OpenSLO version %s", objects[0].GetVersion())
+	}
+
+	if spec.IndicatorRef != nil {
+		return errors.New("spec.indicatorRef is not supported, define the indicator inline")
+	}
+	for i, objective := range spec.Objectives {
+		if objective.IndicatorRef != nil {
+			return fmt.Errorf("spec.objectives[%d].indicatorRef is not supported, define the indicator inline", i)
+		}
+	}
+	return nil
 }
 
 func TestRepoFiles(t *testing.T) {
@@ -95,6 +136,30 @@ spec:
     - target: 0.99
 `
 
+const refSLO = `apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: loot-delivery
+spec:
+  description: Earned boxes are openable within 5 s of entering a safe room.
+  service: loot
+  indicatorRef: loot-delivery-ratio
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - target: 0.99
+`
+
+const validService = `apiVersion: openslo/v1
+kind: Service
+metadata:
+  name: loot
+spec:
+  description: Loot fulfillment.
+`
+
 func TestValidateDir(t *testing.T) {
 	t.Parallel()
 
@@ -124,17 +189,39 @@ func TestValidateDir(t *testing.T) {
 		{
 			name:    "empty file",
 			files:   map[string]string{"empty.yaml": ""},
-			wantErr: "empty.yaml",
+			wantErr: "empty.yaml: no OpenSLO objects",
 		},
 		{
 			name:    "yml extension",
 			files:   map[string]string{"loot-delivery.yml": validSLO},
-			wantErr: "loot-delivery.yml",
+			wantErr: "loot-delivery.yml: rename to .yaml",
+		},
+		{
+			name:    "uppercase extension",
+			files:   map[string]string{"loot-delivery.YAML": validSLO},
+			wantErr: "loot-delivery.YAML: use the lowercase .yaml extension",
+		},
+		{
+			name: "two SLOs in one file",
+			files: map[string]string{
+				"all.yaml": validSLO + "---\n" + strings.Replace(validSLO, "name: loot-delivery\n", "name: feed-availability\n", 1),
+			},
+			wantErr: "holds 2 OpenSLO objects, want exactly one",
+		},
+		{
+			name:    "an object that is not an SLO",
+			files:   map[string]string{"loot.yaml": validService},
+			wantErr: "holds a Service, want an SLO",
+		},
+		{
+			name:    "indicator by reference",
+			files:   map[string]string{"loot-delivery.yaml": refSLO},
+			wantErr: "spec.indicatorRef is not supported",
 		},
 		{
 			name:    "broken file in a subdirectory",
 			files:   map[string]string{"loot/broken.yaml": "kind: [unclosed\n"},
-			wantErr: "broken.yaml",
+			wantErr: filepath.Join("loot", "broken.yaml"),
 		},
 		{
 			name: "one broken file among valid ones",
