@@ -5,19 +5,21 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/OpenSLO/go-sdk/pkg/openslo"
-	v1 "github.com/OpenSLO/go-sdk/pkg/openslo/v1"
 	"github.com/OpenSLO/go-sdk/pkg/openslosdk"
+	"go.yaml.in/yaml/v2"
 )
 
 // validateDir returns an error naming every file under dir that is not a
-// valid OpenSLO document.
+// valid OpenSLO document. Dotfiles and dot directories are skipped.
 func validateDir(dir string) error {
 	var errs []error
 
@@ -25,26 +27,40 @@ func validateDir(dir string) error {
 		if err != nil {
 			return err
 		}
+		if path != dir && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
 		if d.IsDir() {
 			return nil
 		}
-		ext := filepath.Ext(path)
-		switch strings.ToLower(ext) {
-		case ".yaml":
-			if ext != ".yaml" {
-				errs = append(errs, fmt.Errorf("%s: use the lowercase .yaml extension", path))
-				break
-			}
-			if err := validateFile(path); err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", path, err))
-			}
-		case ".yml":
-			errs = append(errs, fmt.Errorf("%s: rename to .yaml", path))
+		if err := checkFile(path); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", path, err))
 		}
 		return nil
 	})
 
 	return errors.Join(append(errs, walkErr)...)
+}
+
+// checkFile validates path if it is an OpenSLO file. Besides those, slo/
+// holds only the Go test that checks them and Markdown.
+func checkFile(path string) error {
+	ext := filepath.Ext(path)
+	switch {
+	case ext == ".yaml":
+		return validateFile(path)
+	case ext == ".go", ext == ".md":
+		return nil
+	case strings.EqualFold(ext, ".yaml"):
+		return errors.New("use the lowercase .yaml extension")
+	case strings.EqualFold(ext, ".yml"):
+		return errors.New("rename to .yaml")
+	default:
+		return errors.New("not an OpenSLO file, so it does not belong in slo/")
+	}
 }
 
 func validateFile(path string) error {
@@ -53,6 +69,12 @@ func validateFile(path string) error {
 		return err
 	}
 
+	// The SDK's YAML decoder keeps the last of two duplicate keys, so a
+	// strict pass runs first to reject them.
+	docs, err := decodeStrict(content)
+	if err != nil {
+		return err
+	}
 	objects, err := openslosdk.Decode(bytes.NewReader(content), openslosdk.FormatYAML)
 	if err != nil {
 		return err
@@ -63,11 +85,31 @@ func validateFile(path string) error {
 	if err := openslosdk.Validate(objects...); err != nil {
 		return err
 	}
-	return checkLayout(objects)
+	if err := checkLayout(objects); err != nil {
+		return err
+	}
+	return checkInline(docs[0])
 }
 
-// checkLayout enforces the rules ADR 3 adds on top of OpenSLO: one SLO per
-// file, with its indicators defined inline.
+func decodeStrict(content []byte) ([]any, error) {
+	dec := yaml.NewDecoder(bytes.NewReader(content))
+	dec.SetStrict(true)
+	var docs []any
+	for {
+		var doc any
+		err := dec.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			return docs, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		docs = append(docs, doc)
+	}
+}
+
+// checkLayout enforces the first rule ADR 3 adds on top of OpenSLO: one SLO
+// per file.
 func checkLayout(objects []openslo.Object) error {
 	if len(objects) != 1 {
 		return fmt.Errorf("holds %d OpenSLO objects, want exactly one", len(objects))
@@ -75,26 +117,45 @@ func checkLayout(objects []openslo.Object) error {
 	if kind := objects[0].GetKind(); kind != openslo.KindSLO {
 		return fmt.Errorf("holds a %s, want an SLO", kind)
 	}
+	return nil
+}
 
-	var spec v1.SLOSpec
-	switch slo := objects[0].(type) {
-	case v1.SLO:
-		spec = slo.Spec
-	case *v1.SLO:
-		spec = slo.Spec
-	default:
-		return fmt.Errorf("unsupported OpenSLO version %s", objects[0].GetVersion())
+// checkInline enforces the second rule: the file stands alone. Every OpenSLO
+// reference to another object is a key ending in "Ref", such as indicatorRef
+// or alertPolicyRef, so this walks the raw document and not the SDK's types,
+// and still catches a reference kind that a later OpenSLO version adds.
+func checkInline(doc any) error {
+	refs := findRefs(doc, "")
+	slices.Sort(refs)
+	errs := make([]error, 0, len(refs))
+	for _, ref := range refs {
+		errs = append(errs, fmt.Errorf("%s is not supported, define the object inline", ref))
 	}
+	return errors.Join(errs...)
+}
 
-	if spec.IndicatorRef != nil {
-		return errors.New("spec.indicatorRef is not supported, define the indicator inline")
-	}
-	for i, objective := range spec.Objectives {
-		if objective.IndicatorRef != nil {
-			return fmt.Errorf("spec.objectives[%d].indicatorRef is not supported, define the indicator inline", i)
+// findRefs returns the path of every key under node that ends in "Ref".
+func findRefs(node any, path string) []string {
+	var found []string
+	switch n := node.(type) {
+	case map[any]any:
+		for k, v := range n {
+			key := fmt.Sprint(k)
+			child := key
+			if path != "" {
+				child = path + "." + key
+			}
+			if strings.HasSuffix(key, "Ref") {
+				found = append(found, child)
+			}
+			found = append(found, findRefs(v, child)...)
+		}
+	case []any:
+		for i, v := range n {
+			found = append(found, findRefs(v, fmt.Sprintf("%s[%d]", path, i))...)
 		}
 	}
-	return nil
+	return found
 }
 
 func TestRepoFiles(t *testing.T) {
@@ -122,7 +183,7 @@ spec:
           metricSource:
             type: clickhouse
             spec:
-              query: SELECT count() FROM events WHERE open_delay_ms <= 5000
+              query: SELECT count() FROM events WHERE release_latency_ms <= 5000
         total:
           metricSource:
             type: clickhouse
@@ -170,7 +231,13 @@ func TestValidateDir(t *testing.T) {
 	}{
 		{name: "no files", files: nil},
 		{name: "valid file", files: map[string]string{"loot-delivery.yaml": validSLO}},
-		{name: "other files are ignored", files: map[string]string{"README.md": "not yaml: ["}},
+		{
+			name: "Go and Markdown files are ignored",
+			files: map[string]string{
+				"README.md":   "not yaml: [",
+				"slo_test.go": "package slo_test",
+			},
+		},
 		{
 			name:    "does not parse",
 			files:   map[string]string{"broken.yaml": "apiVersion: openslo/v1\nkind: SLO\nmetadata: [unclosed\n"},
@@ -217,6 +284,41 @@ func TestValidateDir(t *testing.T) {
 			name:    "indicator by reference",
 			files:   map[string]string{"loot-delivery.yaml": refSLO},
 			wantErr: "spec.indicatorRef is not supported",
+		},
+		{
+			name:    "alert policy by reference",
+			files:   map[string]string{"loot-delivery.yaml": validSLO + "  alertPolicies:\n    - alertPolicyRef: page-oncall\n"},
+			wantErr: "spec.alertPolicies[0].alertPolicyRef is not supported",
+		},
+		{
+			name: "metric source by reference",
+			files: map[string]string{"loot-delivery.yaml": strings.Replace(validSLO,
+				"          metricSource:\n            type: clickhouse\n",
+				"          metricSource:\n            metricSourceRef: events\n            type: clickhouse\n", 1)},
+			wantErr: "spec.indicator.spec.ratioMetric.good.metricSource.metricSourceRef is not supported",
+		},
+		{
+			name:    "duplicate key",
+			files:   map[string]string{"loot-delivery.yaml": strings.Replace(validSLO, "    - target: 0.99\n", "    - target: 0.99\n      target: 0.95\n", 1)},
+			wantErr: `key "target" already set in map`,
+		},
+		{
+			name:    "json file",
+			files:   map[string]string{"loot-delivery.json": "{}"},
+			wantErr: "loot-delivery.json: not an OpenSLO file",
+		},
+		{
+			name:    "file with no extension",
+			files:   map[string]string{"loot-delivery": validSLO},
+			wantErr: "loot-delivery: not an OpenSLO file",
+		},
+		{
+			name: "dotfiles are ignored",
+			files: map[string]string{
+				".DS_Store":                     "\x00\x01",
+				".loot-delivery.yaml.swp":       "\x00\x01",
+				filepath.Join(".git", "config"): "[core]",
+			},
 		},
 		{
 			name:    "broken file in a subdirectory",

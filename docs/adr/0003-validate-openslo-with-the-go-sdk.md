@@ -16,8 +16,9 @@ Two tools exist, both from the OpenSLO project:
 Use `github.com/OpenSLO/go-sdk`, pinned in `go.mod`, from a test only.
 
 - OpenSLO files live in `slo/`, one file per SLO, with the `.yaml` extension.
-- `slo/slo_test.go` decodes and validates every `.yaml` file under `slo/`. It fails on a file that does not parse, has an unknown field, breaks an OpenSLO rule, or has an extension that is not exactly `.yaml`, such as `.yml` or `.YAML`.
-- It also fails on a file that holds anything other than exactly one object of kind SLO, and on an SLO that uses `indicatorRef`. Indicators are defined inline, so each file stands alone.
+- `slo/` holds OpenSLO files, the Go test, and Markdown. The test fails on any other file, such as `.yml`, `.YAML`, or `.json`, so no SLO goes unvalidated. It skips dotfiles, which editors and the OS create.
+- `slo/slo_test.go` decodes and validates every `.yaml` file under `slo/`. It fails on a file that does not parse, repeats a key, has an unknown field, or breaks an OpenSLO rule.
+- It also fails on a file that holds anything other than exactly one object of kind SLO, and on any reference to another object. OpenSLO names every reference with a key ending in `Ref`, such as `indicatorRef`, `alertPolicyRef`, or `metricSourceRef`, and the test rejects all of them. Each file stands alone.
 - `make check` and `make test` already run `go test ./...`, so there is no new Make target and no new binary in `./bin`.
 - The same function is tested against broken files written to a temporary directory. No broken file is committed.
 - No package outside `slo/` imports the SDK. It does not ship in any service binary.
@@ -26,7 +27,8 @@ The CLI lost because a test would have to shell out to a binary that exists only
 
 ## Consequences
 
-- `go.mod` gains the SDK and six indirect modules: `nobl9/govy`, `sigs.k8s.io/yaml`, `go.yaml.in/yaml/v2`, `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/tools`. Dependabot updates them.
+- `go.mod` gains the SDK and six modules it needs: `nobl9/govy`, `sigs.k8s.io/yaml`, `go.yaml.in/yaml/v2`, `golang.org/x/mod`, `golang.org/x/sync`, and `golang.org/x/tools`. Dependabot updates them.
+- The test also imports `go.yaml.in/yaml/v2` directly, for a strict pass that rejects duplicate keys, because the SDK's decoder keeps the last value. That makes it a direct requirement, not a new module.
 - `make vuln` does not scan them, because `govulncheck` skips test files unless it is given `-test`. A run with `-test` on 2026-12-04 found nothing that this code calls.
 - `spec.service` is a name only. No Service object exists to check it against.
 - Validation is structural. It does not run the ClickHouse query in an SLI or check its field names against the event schema. Those checks belong to the SLO definition issues.
