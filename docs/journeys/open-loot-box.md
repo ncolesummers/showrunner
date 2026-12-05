@@ -7,37 +7,41 @@ A crawler with at least one earned loot box walks into a safe room.
 ## Steps
 
 1. The crawler earns a box from an achievement or a floor clear. `loot` records the box as queued.
-2. The crawler enters a safe room. `crawlers` records the entry and publishes it with its timestamp.
+2. The crawler enters a safe room. `crawlers` starts a visit with a new `visit_id` and publishes the entry with its timestamp.
 3. `loot` releases each queued box, one unit of work per box. The crawler sees the box as openable.
 4. The crawler opens the box. `loot` rolls the contents and marks the box opened. The crawler sees the items.
+5. The crawler leaves the safe room. `crawlers` ends the visit and publishes the exit.
 
-A box earned while the crawler is already in a safe room skips step 2. `loot` releases it at once.
+`loot` tracks whether a crawler is in a safe room from the entry and exit in steps 2 and 5. A box earned during a visit skips step 2, and `loot` releases it at once.
 
 ## Wide events
 
-Event names are `subsystem.verb_object`. Fields in bold feed the loot delivery SLI.
+Fields in bold feed the loot delivery SLI.
 
 | Step | Event | Emitted by | Fields |
 |---|---|---|---|
 | 1 | `loot.queue_box` | `loot` | `crawler_id`, `box_id`, `box_tier`, `box_source`, `floor`, `outcome` |
-| 2 | `crawlers.enter_safe_room` | `crawlers` | `crawler_id`, `safe_room_id`, `floor`, `entered_at`, `outcome` |
-| 3 | `loot.release_box` | `loot` | `crawler_id`, **`box_id`**, `box_tier`, `floor`, `safe_room_id`, **`entered_at`**, `attempt`, **`release_trigger`**, **`release_latency_ms`**, **`outcome`** |
+| 2 | `crawlers.enter_safe_room` | `crawlers` | `crawler_id`, `visit_id`, `safe_room_id`, `floor`, `entered_at`, `outcome` |
+| 3 | `loot.release_box` | `loot` | `crawler_id`, **`box_id`**, `box_tier`, `floor`, `safe_room_id`, **`visit_id`**, `entered_at`, `attempt`, **`release_trigger`**, **`release_latency_ms`**, **`outcome`** |
 | 4 | `loot.open_box` | `loot` | `crawler_id`, `box_id`, `box_tier`, `floor`, `safe_room_id`, `item_count`, `outcome` |
+| 5 | `crawlers.leave_safe_room` | `crawlers` | `crawler_id`, `visit_id`, `safe_room_id`, `floor`, `outcome` |
 
 - `box_source` is `achievement` or `floor_clear`.
-- `release_trigger` is `safe_room_entry`, or `earned_in_safe_room` for a box that skipped step 2.
-- `release_latency_ms` runs from `entered_at`, as stamped by `crawlers`, to the moment the box is openable. Time spent in NATS counts. It is unset when `release_trigger` is `earned_in_safe_room`.
+- `release_trigger` is `safe_room_entry`, or `earned_in_safe_room` for a box earned during a visit.
+- `release_latency_ms` ends when the box is openable. For `safe_room_entry` it starts at `entered_at`, as stamped by `crawlers`, so time spent in NATS counts. For `earned_in_safe_room` it starts when `loot` queued the box.
 - `outcome` is `ok` or `error`.
 - `loot.release_box` fires once per attempt. A failed or redelivered release fires again with a higher `attempt`.
 
 ## SLI and target
 
-- **Valid event:** one per `box_id` per `entered_at`, across `loot.release_box` events with `release_trigger` of `safe_room_entry`. Attempts for the same box and entry count once.
+- **Valid event:** one per `box_id` per `visit_id`, across `loot.release_box` events with either `release_trigger`. Attempts for the same box and visit count once.
 - **Good event:** the box has an attempt with `outcome` of `ok` and `release_latency_ms` of 5000 or less.
 - **Target:** 99% over a rolling 28 days. Placeholder until there is data.
 
 A release that `loot` never attempts emits no event, so the SLI cannot see it. JetStream redelivery turns a delayed entry into a late, bad event when `loot` recovers.
 
+For `safe_room_entry`, the latency subtracts a `crawlers` timestamp from a `loot` time, so clock skew between the two hosts lands in it. This SLI requires both hosts to sync with NTP, which keeps skew to tens of milliseconds, small next to the 5000 ms threshold. A negative `release_latency_ms` means the skew is worse than that and should be investigated.
+
 ## Scenario
 
-`open-loot-box`: a seeded crawler earns one box, enters a safe room, and opens the box.
+`open-loot-box`: a seeded crawler earns one box, enters a safe room, opens the box, and leaves.
