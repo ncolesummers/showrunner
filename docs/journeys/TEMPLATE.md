@@ -18,11 +18,11 @@ What happens, in order, as the actor sees it. Name the subsystem that handles ea
 
 ## Wide events
 
-One row per event. Every step emits at least one. List the fields you would group or filter by.
+One row per event. Every step emits at least one. Name each event and its fields as ADR 2 says, and list the fields you would group or filter by.
 
 | Step | Event | Emitted by | Fields |
 |---|---|---|---|
-| 1 | `subsystem.thing_happened` | `subsystem` | `crawler_id`, `floor` |
+| 1 | `subsystem.verb_object` | `subsystem` | `crawler_id`, `floor` |
 
 ## SLI and target
 
