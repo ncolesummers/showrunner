@@ -68,12 +68,12 @@ web/                       React app, embedded in the gateway binary
 
 ## Pull requests
 
-- Use stacked PRs (`gh stack`). One reason to change per PR.
+- Use stacked PRs (`gh stack`), in order: contract, migration, engine, access, manager, UI. One reason to change per PR.
 - Aim for under 200 changed lines, not counting tests and generated code.
-- Stack order: contract, migration, engine, access, manager, UI.
 - Refactors, renames, and generated code get their own PR. Tests ship with the code they cover.
 - Every PR leaves `main` green and deployable.
 - The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label for another pass.
+- After a workflow change merges, rebase open stacks onto `main` (`gh stack rebase`). The reviewer skips a PR whose workflow file differs from `main`, and still reports success.
 
 ## Writing
 
