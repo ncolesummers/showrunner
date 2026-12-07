@@ -62,8 +62,8 @@ web/                       React app, embedded in the gateway binary
 
 ## Telemetry
 
-- One wide event per unit of work per service, carried on the service's entry span. ADR 2 has the rules.
-- Add a field for anything you would group or filter by. Keys are `snake_case`, except OpenTelemetry semantic convention names such as `http.route`.
+- One wide event per unit of work per service, carried on the service's entry span. See `docs/adr/0002-wide-event-conventions.md`.
+- Add a field for anything you would group or filter by. Keys are `snake_case`. The one exception is a name the OpenTelemetry semantic conventions define, such as `http.route`, which keeps its dots.
 - Log with `slog` and pass the context.
 
 ## Pull requests
