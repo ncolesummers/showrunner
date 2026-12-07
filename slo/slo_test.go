@@ -33,6 +33,12 @@ func validateDir(dir string) error {
 			}
 			return nil
 		}
+		// WalkDir does not follow symlinks, so an SLO behind one would never
+		// be validated.
+		if d.Type()&fs.ModeSymlink != 0 {
+			errs = append(errs, fmt.Errorf("%s: is a symlink, and slo/ holds only regular files", path))
+			return nil
+		}
 		if d.IsDir() {
 			return nil
 		}
@@ -104,6 +110,9 @@ func decodeStrict(content []byte) ([]any, error) {
 		if err != nil {
 			return nil, err
 		}
+		if doc == nil {
+			return nil, errors.New("holds an empty YAML document")
+		}
 		docs = append(docs, doc)
 	}
 }
@@ -140,7 +149,9 @@ func checkInline(docs []any) error {
 	return errors.Join(errs...)
 }
 
-// findRefs returns the path of every key under node that ends in "Ref".
+// findRefs returns the path of every key under node that ends in "Ref". It
+// skips the free-form labels and annotations under any metadata, where a key
+// like gitRef is a user's name and not an OpenSLO reference.
 func findRefs(node any, path string) []string {
 	var found []string
 	switch n := node.(type) {
@@ -150,6 +161,9 @@ func findRefs(node any, path string) []string {
 			child := key
 			if path != "" {
 				child = path + "." + key
+			}
+			if (key == "labels" || key == "annotations") && (path == "metadata" || strings.HasSuffix(path, ".metadata")) {
+				continue
 			}
 			if strings.HasSuffix(key, "Ref") {
 				found = append(found, child)
@@ -316,7 +330,19 @@ func TestValidateDir(t *testing.T) {
 		{
 			name:    "empty document before an SLO",
 			files:   map[string]string{"loot-delivery.yaml": "---\n---\n" + validSLO},
-			wantErr: "unsupported openslo.Version",
+			wantErr: "loot-delivery.yaml: holds an empty YAML document",
+		},
+		{
+			name: "label and annotation keys ending in Ref are allowed",
+			files: map[string]string{"loot-delivery.yaml": strings.Replace(validSLO,
+				"  name: loot-delivery\n",
+				"  name: loot-delivery\n  labels:\n    gitRef: [main]\n  annotations:\n    gitRef: main\n", 1)},
+		},
+		{
+			name: "label key ending in Ref inside an inline indicator is allowed",
+			files: map[string]string{"loot-delivery.yaml": strings.Replace(validSLO,
+				"      name: loot-delivery-ratio\n",
+				"      name: loot-delivery-ratio\n      annotations:\n        sourceRef: clickhouse\n", 1)},
 		},
 		{
 			name:    "older OpenSLO version",
@@ -399,5 +425,27 @@ func TestValidateDir(t *testing.T) {
 				t.Fatalf("validateDir() = %v, want an error containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+// TestValidateDirSymlink is separate from the table because the table
+// writes only regular files.
+func TestValidateDirSymlink(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	target := t.TempDir()
+	if err := os.WriteFile(filepath.Join(target, "loot-delivery.yaml"), []byte(validSLO), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, filepath.Join(dir, "linked")); err != nil {
+		t.Fatal(err)
+	}
+
+	err := validateDir(dir)
+
+	const want = "linked: is a symlink, and slo/ holds only regular files"
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("validateDir() = %v, want an error containing %q", err, want)
 	}
 }
