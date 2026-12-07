@@ -16,8 +16,15 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
 
 - **Dependency.** The manifest depends on semantic conventions v1.45.0, the version ADR 2 pins. Upstream fields are referenced by name, never redefined.
 - **Events.** Each wide event is a span definition whose `type` is the event's name, such as `loot.open_box`. A live check matches a span to its definition by `showrunner.event.name`.
-- **Presence.** ADR 2's levels map to Weaver's `requirement_level`: `required`, `conditionally_required` with the condition in words, and `recommended`. The contract fields are one attribute group that every span definition includes.
-- **Policies.** Rego policies in `telemetry/registry/policies/` enforce ADR 2. Each fails the check on a field without a dot, a level that is not `snake_case`, a type that does not match the last level's suffix, a namespace of ours that exists upstream, or a reference to a personal-data field. Tested: each fired exactly once on a registry with one violation of each.
+- **Presence.** ADR 2's levels map to Weaver's `requirement_level`: `required`, `conditionally_required` with the condition in words, and `recommended`. A policy fails on any other level, such as Weaver's `opt_in`, which ADR 2 does not allow. The contract fields are one attribute group that every span definition includes.
+- **Policies.** Rego policies in `telemetry/registry/policies/` enforce ADR 2. Each fails the check on one of these:
+  - a field the project defines without a dot, or with a level that is not `snake_case`
+  - a type that does not match the last level's suffix
+  - a field the project defines whose first level is any upstream namespace, so neither a new namespace nor a field inside an upstream one gets through
+  - a reference to a field that holds personal data or can hold a token: `client.address`, `network.peer.*`, and `url.query`
+  - a field the project defines whose name contains `token`, `secret`, or `password`
+
+  Tested: the missing-dot, suffix, namespace, and personal-data rules each fired exactly once on a registry with one violation of each. The other rules are new since the spike. A secret under an innocent name still depends on review.
 - **Generated Go.** A project template generates a Go package of attribute keys, typed helpers such as `BoxID(v string)`, and a table of each event's required, conditional, and recommended keys. The generated file is committed, so `-short` tests need no Weaver. Tested: the output passes `gofmt` and `go vet`. The condition text cannot be executed, so a test checks each condition, such as `error.type` present exactly when the outcome is `error`, by hand.
 - **Tool.** `make tools` installs Weaver v0.29.0 into `./bin`, pinned by version and SHA-256. CI uses the same pinned version. Each upgrade is its own PR, because v0.29.0 alone had 12 breaking changes.
 
@@ -39,8 +46,8 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
 ## Consequences
 
 - The PR that adds the registry also changes the Makefile and CI, which are gate files and need the owner's approval.
-- Each check clones the upstream semantic conventions at v1.45.0 into `~/.weaver`, so the registry check needs the network and a writable home directory. Unit tests do not.
+- Each check clones the upstream semantic conventions by the `v1.45.0` tag into `~/.weaver`, so the registry check and the drift check need the network and a writable home directory. Unit tests do not. A tag can move, so the PR that adds the registry pins the dependency to the tag's commit or to a cached copy, whichever Weaver supports, and records which.
 - `definition/2` is labeled alpha. A format change arrives with a Weaver upgrade PR.
 - A rename keeps the old field as deprecated, with `renamed_to`, so `weaver registry diff` reports it as a rename and not as one field removed and another added. Tested.
-- Weaver's `missing_namespace` advice flags fields without a namespace. Every field of ours has one, so the live check should need no filter for it. Untested since the rename.
+- Weaver's `missing_namespace` advice flags fields without a namespace. Every field of ours has one, so the live check should need no filter for it. The spike's live check ran before the fields were renamed domain first, so this is untested.
 - Contributors learn the format and tools that upstream semantic convention work uses.
