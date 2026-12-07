@@ -48,7 +48,7 @@ These come from instrumentation, not from handlers. The names follow semantic co
 | Kubernetes | `k8s.namespace.name`, `k8s.deployment.name`, `k8s.pod.name`, `k8s.node.name`, `k8s.container.name` | all | collector |
 
 - Duration stays on the span and is not copied into a field. A step inside the unit of work that needs its own timing gets a `<step>_ms` field, such as `roll_ms`, not a child span that an SLI would have to join.
-- HTTP instrumentation also records `client.address`, `network.peer.address`, `network.peer.port`, and `url.query`. An address is personal data and a query string can hold a token, so these are removed before export.
+- HTTP instrumentation also records `client.address`, `network.peer.address`, `network.peer.port`, and `url.query`. An address is personal data and a query string can hold a token, so these are removed before storage. They are not in the schema.
 - Fields for a consumed NATS message are deferred to the first consumer. The messaging conventions are still in development, and that PR picks the names.
 - Commit and PR fields describe the build. CI supplies them, because the Go toolchain stamps a commit only in some builds and never a PR number.
 - Kubernetes fields are added by the OpenTelemetry Collector after the span leaves the process. This repo has no deploy manifests yet, so they are a deployment requirement that nothing here tests.
