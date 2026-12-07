@@ -202,6 +202,36 @@ attributes:
     stability: development
     brief: Evacuation attempt number, starting at 1.
     examples: [1]
+  - key: feed.entry.id
+    type: string
+    stability: development
+    brief: Identifier of a feed entry.
+    examples: ["fe_01J9"]
+  - key: feed.entry.kind
+    type: string
+    stability: development
+    brief: The ce-type of the fact a feed entry shows.
+    examples: ["crawlers.floor_cleared"]
+  - key: feed.entry.lag_ms
+    type: int
+    stability: development
+    brief: Time from the fact until feed appended its entry, in milliseconds.
+    examples: [80]
+  - key: feed.entry.count
+    type: int
+    stability: development
+    brief: Number of entries on one page of the feed.
+    examples: [20]
+  - key: feed.head.age_ms
+    type: int
+    stability: development
+    brief: Age of the newest entry in the feed's projection when a page was read, in milliseconds.
+    examples: [1500]
+  - key: feed.entry.attempt
+    type: int
+    stability: development
+    brief: Append attempt number for one fact, starting at 1.
+    examples: [1]
 
 attribute_groups:
   - id: wide_event.contract

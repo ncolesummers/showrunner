@@ -1,0 +1,49 @@
+file_format: definition/2
+
+# Wide events owned by feed. Journey: docs/journeys/watch-feed.md.
+# Presence follows the rule at the top of loot.yaml.
+spans:
+  - type: feed.append_entry
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: feed consumes a fact viewers see and appends an entry to its projection.
+    note: >-
+      feed.entry.kind is the message's ce-type header and feed.entry.attempt
+      its JetStream delivery count, so both are known even when the payload
+      does not decode.
+    name:
+      note: The constant `feed.append_entry`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: feed.entry.kind, requirement_level: required}
+      - {ref: feed.entry.attempt, requirement_level: required}
+      - ref: feed.entry.id
+        requirement_level:
+          conditionally_required: If and only if the entry is in the projection when the attempt ends.
+      - ref: feed.entry.lag_ms
+        requirement_level:
+          conditionally_required: If and only if this attempt appended the entry.
+      - {ref: crawler.id, requirement_level: recommended}
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: feed.read_feed
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: A viewer's browser reads a page of the feed. Feeds the feed availability SLI.
+    name:
+      templates: ["{http.request.method} {http.route}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+      - ref: feed.entry.count
+        requirement_level:
+          conditionally_required: If and only if a page was read.
+      - ref: feed.head.age_ms
+        requirement_level:
+          conditionally_required: If and only if a page was read and the projection has an entry.
+    entity_associations:
+      - service
