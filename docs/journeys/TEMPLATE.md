@@ -22,7 +22,7 @@ One row per event. Every step emits at least one. Name each event and its fields
 
 | Step | Event | Emitted by | Fields |
 |---|---|---|---|
-| 1 | `subsystem.verb_object` | `subsystem` | `crawler_id`, `floor` |
+| 1 | `subsystem.verb_object` | `subsystem` | `crawler.id`, `floor.number` |
 
 ## SLI and target
 
