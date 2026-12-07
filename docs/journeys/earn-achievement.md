@@ -7,7 +7,7 @@ A crawler does something an achievement rewards, such as clearing a floor. The f
 ## Steps
 
 1. `achievements` consumes the qualifying fact and loads the achievements the crawler already has. Its engine, with the rules compiled in, takes the fact and that list and returns the achievements newly earned. `achievements` publishes one award message per new achievement on its own JetStream subject. Each award message is a unit of work of its own, so a fact that earns two achievements emits two award events.
-2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once. Two facts handled at the same moment can both earn the same achievement, so the second award finds the pair already recorded. It records nothing, and its event says it was a duplicate. A duplicate still publishes the recorded fact again, with the ID stored with the award, so a publish that failed after the record is retried and JetStream drops the copies.
+2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once. Two facts handled at the same moment can both earn the same achievement, so the second award finds the pair already recorded. It records nothing, and its event says it was a duplicate. A duplicate still publishes the recorded fact again, so a publish that failed after the record is retried. It uses the `ce-id` the recording attempt worked out and stored with the award, not one from its own message, because it is the same fact. `loot` is idempotent on `ce-id`, as ADR 4 requires of every consumer, so a copy queues no second box.
 3. `loot` consumes the award and queues a box with `box.source` of `achievement`. From here the journey continues as [open a loot box](open-loot-box.md).
 
 ## Wide events
@@ -39,6 +39,8 @@ The latency subtracts a time stamped by another host, so clock skew lands in it,
 The SLI ends when the award is recorded. Delay after that, until the crawler can open the box, belongs to loot delivery, which starts when `loot` queues the box. A publish that fails after the record delays the box in between, where neither SLI sees it. The errors alert covers it (#76).
 
 A new pair whose attempts all fail before the lookup is not counted until one gets through, and then it counts as late.
+
+One case reads as bad when the award was on time: the record commits, but `achievements` sees an error. That attempt has no latency, and the retry is a duplicate, so the pair stays bad.
 
 ## Scenario
 
