@@ -3,6 +3,8 @@ package wideevent_test
 import (
 	"bufio"
 	"bytes"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -26,23 +28,22 @@ type journeyRow struct {
 }
 
 var (
-	codeSpan = regexp.MustCompile("`([^`]+)`")
-	boldSpan = regexp.MustCompile("\\*\\*`([^`]+)`\\*\\*")
+	codeSpan  = regexp.MustCompile("`([^`]+)`")
+	boldSpan  = regexp.MustCompile("\\*\\*`([^`]+)`\\*\\*")
+	separator = regexp.MustCompile(`^\|(\s*:?-+:?\s*\|)+$`)
 )
 
-// parseJourney returns the rows of the table under "## Wide events".
-func parseJourney(t *testing.T, path string) []journeyRow {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+// parseJourney returns the rows of the table under "## Wide events". Only
+// the header and the separator are skipped. Any other row must name an event
+// and an emitter in backticks, so a malformed row fails instead of going
+// unchecked.
+func parseJourney(r io.Reader, name string) ([]journeyRow, error) {
 	var rows []journeyRow
 	inSection := false
-	scanner := bufio.NewScanner(bytes.NewReader(data))
+	seenHeader := false
+	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
-		line := scanner.Text()
+		line := strings.TrimSpace(scanner.Text())
 		if strings.HasPrefix(line, "## ") {
 			inSection = line == "## Wide events"
 			continue
@@ -52,14 +53,21 @@ func parseJourney(t *testing.T, path string) []journeyRow {
 		}
 		cells := strings.Split(strings.Trim(line, "|"), "|")
 		if len(cells) != 4 {
-			t.Fatalf("%s: wide event row needs 4 cells, got %d: %s", path, len(cells), line)
+			return nil, fmt.Errorf("%s: wide event row needs 4 cells, got %d: %s", name, len(cells), line)
+		}
+		if !seenHeader {
+			seenHeader = true // the column names
+			continue
+		}
+		if separator.MatchString(line) {
+			continue
 		}
 		event := codeSpan.FindStringSubmatch(cells[1])
 		emitter := codeSpan.FindStringSubmatch(cells[2])
 		if event == nil || emitter == nil {
-			continue // the header and separator rows
+			return nil, fmt.Errorf("%s: wide event row needs an event and an emitter in backticks: %s", name, line)
 		}
-		row := journeyRow{file: filepath.Base(path), event: event[1], emitter: emitter[1]}
+		row := journeyRow{file: name, event: event[1], emitter: emitter[1]}
 		for _, m := range codeSpan.FindAllStringSubmatch(cells[3], -1) {
 			row.fields = append(row.fields, attribute.Key(m[1]))
 		}
@@ -68,10 +76,7 @@ func parseJourney(t *testing.T, path string) []journeyRow {
 		}
 		rows = append(rows, row)
 	}
-	if err := scanner.Err(); err != nil {
-		t.Fatal(err)
-	}
-	return rows
+	return rows, scanner.Err()
 }
 
 func journeyRows(t *testing.T) []journeyRow {
@@ -82,14 +87,22 @@ func journeyRows(t *testing.T) []journeyRow {
 	}
 	var rows []journeyRow
 	for _, p := range paths {
-		if filepath.Base(p) == "TEMPLATE.md" {
+		name := filepath.Base(p)
+		if name == "TEMPLATE.md" {
 			continue
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, err := parseJourney(bytes.NewReader(data), name)
+		if err != nil {
+			t.Fatal(err)
 		}
 		// A journey whose table is missing or mis-titled would otherwise
 		// pass with nothing checked.
-		found := parseJourney(t, p)
 		if len(found) == 0 {
-			t.Fatalf("%s has no rows under \"## Wide events\"", filepath.Base(p))
+			t.Fatalf("%s has no rows under \"## Wide events\"", name)
 		}
 		rows = append(rows, found...)
 	}
