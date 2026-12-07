@@ -1,13 +1,14 @@
 file_format: definition/2
 
 # Wide events owned by crawlers. Journey: docs/journeys/open-loot-box.md.
-# Presence follows the rule in loot.yaml.
+# Presence follows the rule at the top of loot.yaml.
 spans:
   - type: crawlers.enter_safe_room
     kind: server
     requirement_level: recommended
     stability: development
     brief: A crawler enters a safe room, and crawlers starts a visit.
+    note: The route carries crawler.id and safe_room.id as path parameters.
     name:
       templates: ["{http.request.method} {http.route}"]
     attributes:
@@ -30,13 +31,16 @@ spans:
     requirement_level: recommended
     stability: development
     brief: A crawler leaves a safe room, and crawlers ends the visit.
+    note: The route carries crawler.id as a path parameter. crawlers looks up the open visit.
     name:
       templates: ["{http.request.method} {http.route}"]
     attributes:
       - ref_group: wide_event.contract
       - ref_group: wide_event.http
       - {ref: crawler.id, requirement_level: required}
-      - {ref: safe_room.visit.id, requirement_level: required}
+      - ref: safe_room.visit.id
+        requirement_level:
+          conditionally_required: If and only if the crawler had an open visit.
       - {ref: safe_room.id, requirement_level: recommended}
       - {ref: floor.number, requirement_level: recommended}
     entity_associations:
