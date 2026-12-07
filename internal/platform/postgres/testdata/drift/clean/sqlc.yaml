@@ -12,6 +12,10 @@ sql:
         sql_package: pgx/v5
         output_db_file_name: db.sql.go
         output_models_file_name: models.sql.go
+        # sqlc writes these three only for some queries and settings.
+        output_querier_file_name: querier.sql.go
+        output_copyfrom_file_name: copyfrom.sql.go
+        output_batch_file_name: batch.sql.go
         overrides:
           - db_type: timestamptz
             go_type: time.Time

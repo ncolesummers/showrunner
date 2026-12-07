@@ -234,6 +234,51 @@ func TestMigrateRunsAFileOutsideATransaction(t *testing.T) {
 	}
 }
 
+// After #129 a subsystem connects as a role that owns its schema and cannot
+// create one. CREATE SCHEMA IF NOT EXISTS checks that right before it looks
+// for the schema, so Migrate must not run it when the schema is there.
+func TestMigrateNeedsNoRightToCreateAnExistingSchema(t *testing.T) {
+	t.Parallel()
+	admin := localDSN(t)
+	schema := newSchema(t, admin)
+	role := schema + "_role"
+
+	ctx := context.WithoutCancel(t.Context())
+	conn, err := pgx.Connect(ctx, admin)
+	if err != nil {
+		t.Fatalf("connect: %v. Is the stack up? Run make up", err)
+	}
+	t.Cleanup(func() {
+		// Runs before newSchema's cleanup, so the role still owns the schema.
+		for _, sql := range []string{"DROP SCHEMA IF EXISTS " + schema + " CASCADE", "DROP ROLE IF EXISTS " + role} {
+			if _, err := conn.Exec(ctx, sql); err != nil {
+				t.Errorf("%s: %v", sql, err)
+			}
+		}
+		_ = conn.Close(ctx)
+	})
+	for _, sql := range []string{
+		"CREATE ROLE " + role + " LOGIN PASSWORD 'test'",
+		"CREATE SCHEMA " + schema + " AUTHORIZATION " + role,
+	} {
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	u, err := url.Parse(admin)
+	if err != nil {
+		t.Fatalf("parse the DSN: %v", err)
+	}
+	u.User = url.UserPassword(role, "test")
+
+	if err := Migrate(t.Context(), u.String(), schema, twoFiles); err != nil {
+		t.Fatalf("Migrate as the schema's owner: %v", err)
+	}
+	if got := applied(t, admin, schema); got != "1 2" {
+		t.Errorf("history: got versions %q, want 1 2", got)
+	}
+}
+
 // A subsystem with no tables yet still gets its schema.
 func TestMigrateCreatesTheSchemaWithNoFiles(t *testing.T) {
 	t.Parallel()
