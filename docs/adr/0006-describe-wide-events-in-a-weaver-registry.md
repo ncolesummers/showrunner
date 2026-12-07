@@ -25,7 +25,7 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
   - a field the project defines whose name contains `token`, `secret`, or `password`
 
   `telemetry/testdata/violations/` breaks each policy exactly once, and `make registry-check` fails unless every policy fires there once. A secret under an innocent name still depends on review.
-- **Generated Go.** A project template generates a Go package of attribute keys, typed helpers such as `BoxID(v string)`, and a table of each event's required, conditional, and recommended keys. The generated file is committed, so `-short` tests need no Weaver. Tested: the output passes `gofmt` and `go vet`. The condition text cannot be executed, so a test checks each condition, such as `error.type` present exactly when the outcome is `error`, by hand.
+- **Generated Go.** A project template in `telemetry/templates/` generates `internal/platform/telemetry/wideevent`: attribute keys, enum values, and a table of each event's fields with their presence. `make registry-gen` writes it and runs `gofmt`. The generated file is committed, so `-short` tests need no Weaver. Typed setters such as `BoxID(v string)` wait for the first code that sets a field, so their tests ship with them. The condition text cannot be executed, so a test checks each condition, such as `error.type` present exactly when the outcome is `error`, by hand.
 - **Tool.** `make tools` installs Weaver v0.29.0 into `./bin`, pinned by version and SHA-256. CI uses the same pinned version. Each upgrade is its own PR, because v0.29.0 alone had 12 breaking changes.
 
 ### What gates now
