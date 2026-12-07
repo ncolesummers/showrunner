@@ -1,0 +1,47 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: feed-availability
+  annotations:
+    journey: docs/journeys/watch-feed.md
+spec:
+  description: >-
+    Feed reads succeed in 300 ms or less. Every read is a valid event, so
+    retries count each time. A fast 4xx counts as good, because the client
+    caused it. Duration is the span's own, a column the ClickHouse exporter
+    writes in nanoseconds, so 300 ms is 300000000. Target is a placeholder
+    until there is data. Each query covers the whole 28-day window itself, so
+    every sample is the window's ratio, not a counter.
+  service: feed
+  indicator:
+    metadata:
+      name: feed-availability-ratio
+    spec:
+      ratioMetric:
+        counter: false
+        good:
+          metricSource:
+            type: clickhouse
+            spec:
+              query: >-
+                SELECT count()
+                FROM otel_traces
+                WHERE Timestamp >= now() - INTERVAL 28 DAY
+                AND SpanAttributes['showrunner.event.name'] = 'feed.read_feed'
+                AND SpanAttributes['showrunner.outcome'] = 'ok'
+                AND Duration <= 300000000
+        total:
+          metricSource:
+            type: clickhouse
+            spec:
+              query: >-
+                SELECT count()
+                FROM otel_traces
+                WHERE Timestamp >= now() - INTERVAL 28 DAY
+                AND SpanAttributes['showrunner.event.name'] = 'feed.read_feed'
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - target: 0.999
