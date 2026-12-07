@@ -23,7 +23,7 @@ A wide event is telemetry. It is the entry span of one unit of work in one servi
 
 ### Contract fields
 
-Every wide event carries these. A middleware in `internal/platform/telemetry` sets them for every unit of work, including a request that matches no route or panics, so none is ever unset.
+Every wide event carries these. Shared code in `internal/platform` sets them for every kind of unit of work, never a handler, so none is ever unset. That includes a request that panics, and a request that matches no route, which is the event `<subsystem>.match_route` with `outcome` of `ok`.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -32,7 +32,7 @@ Every wide event carries these. A middleware in `internal/platform/telemetry` se
 | `outcome` | string | `error` when the service failed: a 5xx, a panic, or a message it could not handle. Otherwise `ok`, including a 4xx, because the client caused it |
 | `error.type` | string | Set only when `outcome` is `error`. A short, stable, `snake_case` class from a list the project owns, such as `timeout` or `panic`, never a Go type name |
 
-On error, the middleware also records the error as an `exception` span event, whose `exception.message` is stable, and sets the span status to Error. The message goes on the event, not the status description, because HTTP instrumentation resets the status on a 5xx and the description is lost.
+On error, that code also records the error as an `exception` span event, whose `exception.message` is stable, and sets the span status to Error. The message goes on the event, not the status description, because HTTP instrumentation resets the status on a 5xx and the description is lost.
 
 ### Standard fields
 
@@ -45,7 +45,8 @@ These come from instrumentation, not from handlers. The names follow semantic co
 | Timing | Start time and duration, from the span itself | all | span |
 | Service and build | `service.name`, `service.version`, `deployment.environment.name` | all | resource |
 | Commit and PR | `vcs.ref.head.revision`, `vcs.change.id`, `vcs.repository.url.full`, `cicd.pipeline.run.id` | all | resource |
-| Kubernetes | `k8s.namespace.name`, `k8s.deployment.name`, `k8s.pod.name`, `k8s.node.name`, `k8s.container.name` | all | collector |
+| Kubernetes | `k8s.namespace.name`, `k8s.deployment.name`, `k8s.pod.name`, `k8s.node.name` | all | collector |
+| Container | `k8s.container.name` | all | resource |
 
 - Duration stays on the span and is not copied into a field. A step inside the unit of work that needs its own timing gets a `<step>_ms` field, such as `roll_ms`, not a child span that an SLI would have to join.
 - HTTP instrumentation also records `client.address`, `network.peer.address`, `network.peer.port`, and `url.query`. An address is personal data and a query string can hold a token, so these are removed before storage. They are not in the schema.
@@ -97,7 +98,7 @@ A Go test reads the file with `encoding/json`. The alternatives each cost a depe
 - Telemetry tests and SLI queries check field names against one file.
 - A field used by an SLI cannot be renamed without changing the schema, which shows up in review.
 - Facts that would have gone on child spans go on the entry span, so managers pass the span's event down or return values up.
-- Handlers set only domain fields. The contract fields come from one middleware, and the standard fields from instrumentation, so they cannot drift between services.
+- Handlers set only domain fields. The contract fields come from shared code in `internal/platform`, and the standard fields from instrumentation, so they cannot drift between services.
 - `vcs.*` and `cicd.*` are release candidates in semantic conventions, not stable. A rename arrives as part of a version upgrade PR.
 - ClickHouse stores attribute values as strings, so an SLI query casts a number before comparing it, as in `toInt64(SpanAttributes['http.response.status_code']) >= 500`.
 - How the instrumentation is wired, and which libraries it uses, is a separate decision, in its own ADR.
