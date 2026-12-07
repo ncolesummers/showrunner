@@ -94,7 +94,10 @@ func validateFile(path string) error {
 	if err := checkLayout(objects); err != nil {
 		return err
 	}
-	return checkInline(docs)
+	if err := checkInline(docs); err != nil {
+		return err
+	}
+	return checkQueries(docs)
 }
 
 func decodeStrict(content []byte) ([]any, error) {
@@ -203,12 +206,12 @@ spec:
           metricSource:
             type: clickhouse
             spec:
-              query: SELECT count() FROM otel_traces WHERE toInt64OrNull(SpanAttributes['box.release.latency_ms']) <= 5000
+              query: SELECT count() FROM otel_traces WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box' AND toInt64OrNull(SpanAttributes['box.release.latency_ms']) <= 5000
         total:
           metricSource:
             type: clickhouse
             spec:
-              query: SELECT count() FROM otel_traces
+              query: SELECT count() FROM otel_traces WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box'
   timeWindow:
     - duration: 28d
       isRolling: true
@@ -343,6 +346,12 @@ func TestValidateDir(t *testing.T) {
 			files: map[string]string{"loot-delivery.yaml": strings.Replace(validSLO,
 				"      name: loot-delivery-ratio\n",
 				"      name: loot-delivery-ratio\n      annotations:\n        sourceRef: clickhouse\n", 1)},
+		},
+		{
+			name: "SLI query reads a field its event lacks",
+			files: map[string]string{"loot-delivery.yaml": strings.Replace(validSLO,
+				"SpanAttributes['box.release.latency_ms']", "SpanAttributes['box.item_count']", 1)},
+			wantErr: "box.item_count is not a field of loot.release_box",
 		},
 		{
 			name:    "older OpenSLO version",
