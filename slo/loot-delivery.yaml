@@ -9,13 +9,16 @@ spec:
     Earned boxes are openable within 5 s of the trigger: entering a safe
     room, or earning the box during a visit. One valid event per box per
     visit, so retries count once. Target is a placeholder until there is data.
+    Each query covers the whole 28-day window itself, so every sample is the
+    window's ratio, not a counter. A negative latency means clock skew and
+    counts as bad.
   service: loot
   indicator:
     metadata:
       name: loot-delivery-ratio
     spec:
       ratioMetric:
-        counter: true
+        counter: false
         good:
           metricSource:
             type: clickhouse
@@ -23,10 +26,11 @@ spec:
               query: >-
                 SELECT uniqExact(SpanAttributes['box.id'], SpanAttributes['safe_room.visit.id'])
                 FROM otel_traces
-                WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box'
+                WHERE Timestamp >= now() - INTERVAL 28 DAY
+                AND SpanAttributes['showrunner.event.name'] = 'loot.release_box'
                 AND SpanAttributes['box.id'] != ''
                 AND SpanAttributes['showrunner.outcome'] = 'ok'
-                AND toInt64OrNull(SpanAttributes['box.release.latency_ms']) <= 5000
+                AND toInt64OrNull(SpanAttributes['box.release.latency_ms']) BETWEEN 0 AND 5000
         total:
           metricSource:
             type: clickhouse
@@ -34,7 +38,8 @@ spec:
               query: >-
                 SELECT uniqExact(SpanAttributes['box.id'], SpanAttributes['safe_room.visit.id'])
                 FROM otel_traces
-                WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box'
+                WHERE Timestamp >= now() - INTERVAL 28 DAY
+                AND SpanAttributes['showrunner.event.name'] = 'loot.release_box'
                 AND SpanAttributes['box.id'] != ''
   timeWindow:
     - duration: 28d
