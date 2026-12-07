@@ -8,7 +8,7 @@ Integration tests need real Postgres and NATS, and every SLI is a ClickHouse que
 
 Every SLO in `slo/` has a 28-day rolling window, and each query reads 28 days of `otel_traces`. The store has to keep spans longer than that, and nothing sets a retention yet.
 
-A probe on 2026-12-06 ran the four pinned images with Docker 29.9.3 and Compose v5.7.0 on arm64. Results marked as tested come from it. Results marked as read come from the Collector's `clickhouseexporter` source at v0.166.0.
+A probe on 2026-12-06 ran the four pinned images with Docker 29.9.3 and Compose v5.7.0 on arm64. Results marked as tested come from it. Results marked as read come from the Collector's `clickhouseexporter` source at v0.166.0. The probe did not run on amd64. The integration tests in CI are the first run there.
 
 ## Decision
 
@@ -46,7 +46,7 @@ The exporter sets `ttl: 840h`, which is 35 days: the 28-day window plus 7 days. 
 - Read: the table is partitioned by day and sets `ttl_only_drop_parts = 1`, so ClickHouse drops a whole expired part and rewrites none.
 - Tested: a span that started 30 days ago stayed. One that started 40 days ago was accepted and was gone within 8 seconds.
 - Read: the exporter creates the table with `CREATE TABLE IF NOT EXISTS`, so `ttl` applies only when the table is first created. Tested: a recreated Collector with 1200h gave a new table 50 days and left the existing one at 35.
-- An integration test asserts that the TTL on `otel_traces` is longer than the longest `timeWindow` in `slo/`.
+- An integration test asserts that the TTL on the `otel_traces` table is at least the longest `timeWindow` in `slo/` plus 7 days. It reads the table, which is what the SLI queries read, so a volume older than a retention change fails it.
 
 ## Rejected
 
@@ -60,11 +60,13 @@ The exporter sets `ttl: 840h`, which is 35 days: the 28-day window plus 7 days. 
 - Integration tests and scenarios need Docker with the Compose plugin. Unit tests under `-short` still need neither.
 - There is no new Go dependency.
 - The Collector image has no shell, so Compose cannot run a health check inside it, and `--wait` only sees it start. Tested. `make up` polls the Collector's `health_check` extension from the host until it answers 200. Tested: it answers 200 when the pipeline started, and never answers when it did not.
-- The Collector starts after ClickHouse is healthy, with `depends_on` and `condition: service_healthy`. The exporter creates its tables at startup. Tested: with ClickHouse stopped, the Collector exits with an error.
+- The Collector starts after ClickHouse is healthy, with `depends_on` and `condition: service_healthy`. The exporter creates its tables at startup. Tested: with ClickHouse stopped, the Collector exits with an error. ClickHouse's health check runs `SELECT 1` with `clickhouse-client`. Tested.
 - The default NATS image has no shell either. Tested. The Alpine one has `wget`, so its health check reads `/healthz` on the monitoring port. Tested.
 - The Postgres 18 image declares its volume at `/var/lib/postgresql`, so the named volume mounts there. Tested by inspecting the image.
+- Retention here covers `otel_traces` only. Tested: ClickHouse's own `query_log`, `trace_log`, `part_log`, `metric_log`, and `text_log` have no TTL in the pinned image, so they grow in the kept volume. Issue #160 bounds them.
 - Changing retention on a stack that already has data needs `ALTER TABLE ... MODIFY TTL`, or a removed volume. Tested: the `ALTER` moved the table from 35 days to 50.
 - Read: the exporter's sending queue and `async_insert` are on by default, so the Collector can accept a span before ClickHouse stores it. Tested: a span was queryable within 8 seconds. A test polls for its span and does not sleep.
 - The `otel_traces` schema belongs to the exporter, which is beta for traces. Tested: the pinned version stores `SpanAttributes` and `ResourceAttributes` as maps of strings, as ADR 2 and the SLI queries assume. A Collector upgrade can change that, so the SLI query tests run in the upgrade PR.
 - The local stack has no Kubernetes, so the `k8s.*` fields of ADR 2 are absent there. An end-to-end test in the cluster checks them, as ADR 5 says.
+- `make up`, `make down`, and the CI job change the `Makefile` and `.github/`, which are gate files, so those PRs wait for the owner.
 - `.github/dependabot.yml` covers Go modules and GitHub Actions only, so image upgrades are made by hand. Changing that file is a gate change for the owner.
