@@ -15,7 +15,7 @@ make check         # everything CI runs
 go run ./cmd/gateway
 ```
 
-`make check` runs the integration tests, so it needs the local stack: Postgres, NATS, ClickHouse, and the OpenTelemetry Collector. `make test` runs the unit tests alone and needs no stack.
+`make check` runs the integration tests, so it needs the local stack: Postgres, NATS, ClickHouse, and the OpenTelemetry Collector. `make test` runs the unit tests alone and needs no stack. The pre-push hook runs the coverage check, so `git push` needs the stack too.
 
 ```sh
 make down          # stop the stack and keep its data; make wipe deletes the data
