@@ -20,7 +20,7 @@ A domain event carries CloudEvents 1.0 attributes as NATS headers, in binary con
 - A consumer is idempotent on `ce-id`. The duplicate window is minutes long and does not cover redelivery to a consumer, so JetStream alone does not prevent duplicates.
 - `ce-time` is when the fact became true, as an RFC 3339 string in UTC with millisecond precision, like every timestamp in ADR 2.
 - `ce-datacontenttype` is `application/json`. The NATS binding carries it in that header, unlike the HTTP binding, which uses `Content-Type`. The body is the event's Go struct, encoded with `encoding/json`.
-- The W3C trace context headers, `traceparent` and `tracestate`, travel next to the `ce-` headers. The consumer's wide event continues the producer's trace, so one trace shows a journey across subsystems. It is still the root span within its own service, as ADR 2 requires, with the producer's span as its remote parent. Tests and SLI queries find wide events by `event_name`, never by an empty parent span ID.
+- The W3C trace context headers, `traceparent` and `tracestate`, travel next to the `ce-` headers. The consumer's wide event continues the producer's trace, so one trace shows a journey across subsystems. It is the entry span ADR 2 defines, with the producer's span as its remote parent.
 
 A helper in `internal/platform/natsx` writes and reads all of these headers. Managers do not set them by hand. There is no CloudEvents SDK, because the envelope is a few headers and the standard library covers it.
 
