@@ -1,6 +1,6 @@
 # 6. Describe wide events in a Weaver registry
 
-Date: 2026-12-06. Status: proposed.
+Date: 2026-12-06. Status: accepted.
 
 ## Context
 

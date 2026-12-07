@@ -10,6 +10,22 @@ LEFTHOOK_VERSION := v2.2.4
 VALE_VERSION := v3.29.0
 GOVULNCHECK_VERSION := v1.10.0
 
+# Weaver ships prebuilt binaries only. Each build is pinned by the SHA-256
+# that its GitHub release publishes. See ADR 6.
+WEAVER_VERSION := v0.29.0
+PLATFORM := $(shell uname -sm)
+ifeq ($(PLATFORM),Linux x86_64)
+WEAVER_TARGET := x86_64-unknown-linux-gnu
+WEAVER_SHA256 := 4d15f5cd47ff667b4a7b373c4c0ecfaeb1e8f4718a41e239ccae6a9833831da2
+else ifeq ($(PLATFORM),Darwin arm64)
+WEAVER_TARGET := aarch64-apple-darwin
+WEAVER_SHA256 := ced60fe9bf254db9105687f43abe6cb6722c9c1dfe0e777f632a69a84a0fda20
+else ifeq ($(PLATFORM),Darwin x86_64)
+WEAVER_TARGET := x86_64-apple-darwin
+WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f4
+endif
+WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
+
 .PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint check
 
 help: ## List targets
@@ -20,6 +36,11 @@ tools: ## Install pinned tools into ./bin
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_VERSION)/install.sh | sh -s -- -b $(BIN) $(GOLANGCI_VERSION)
 	GOBIN=$(BIN) go install github.com/evilmartians/lefthook/v2@$(LEFTHOOK_VERSION)
 	GOBIN=$(BIN) go install github.com/vale-cli/vale/v3/cmd/vale@$(VALE_VERSION)
+	@test -n "$(WEAVER_TARGET)" || { echo "weaver: no pinned build for $(PLATFORM)" >&2; exit 1; }
+	curl -sSfL -o $(WEAVER_TARBALL) https://github.com/open-telemetry/weaver/releases/download/$(WEAVER_VERSION)/weaver-$(WEAVER_TARGET).tar.xz
+	echo "$(WEAVER_SHA256)  $(WEAVER_TARBALL)" | shasum -a 256 -c -
+	tar -xJf $(WEAVER_TARBALL) -C $(BIN) --strip-components=1 weaver-$(WEAVER_TARGET)/weaver
+	rm $(WEAVER_TARBALL)
 
 hooks: ## Install git hooks
 	lefthook install
