@@ -1,0 +1,85 @@
+file_format: definition/2
+
+# Wide events owned by loot. Journey: docs/journeys/open-loot-box.md.
+# Presence: an identifier the unit of work receives is required. A fact that
+# exists only once something happened is conditionally required, and the
+# condition names that happening, never the outcome: a 4xx has an outcome of
+# ok, yet nothing happened. A fact the work learns along the way is
+# recommended, because an error can end the work first.
+spans:
+  - type: loot.queue_box
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: loot queues a box a crawler earned from an achievement or a floor clear.
+    name:
+      note: The constant `loot.queue_box`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: crawler.id, requirement_level: required}
+      - {ref: box.id, requirement_level: required}
+      - {ref: box.source, requirement_level: required}
+      - {ref: box.tier, requirement_level: recommended}
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: loot.queue_releases
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: loot consumes a safe-room entry and publishes one release message per queued box.
+    name:
+      note: The constant `loot.queue_releases`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: crawler.id, requirement_level: required}
+      - {ref: safe_room.visit.id, requirement_level: required}
+      - {ref: box.count, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: loot.release_box
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: loot makes one queued box openable. Feeds the loot delivery SLI.
+    name:
+      note: The constant `loot.release_box`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: crawler.id, requirement_level: required}
+      - {ref: box.id, requirement_level: required}
+      - {ref: safe_room.visit.id, requirement_level: required}
+      - {ref: box.release.trigger, requirement_level: required}
+      - {ref: box.release.attempt, requirement_level: required}
+      - ref: box.release.latency_ms
+        requirement_level:
+          conditionally_required: If and only if the box became openable.
+      - {ref: safe_room.id, requirement_level: recommended}
+      - {ref: safe_room.visit.entered_at, requirement_level: recommended}
+      - {ref: box.tier, requirement_level: recommended}
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: loot.open_box
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: A crawler opens a box over HTTP, and loot rolls its contents.
+    name:
+      templates: ["{http.request.method} {http.route}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+      - {ref: crawler.id, requirement_level: required}
+      - {ref: box.id, requirement_level: required}
+      - ref: box.item_count
+        requirement_level:
+          conditionally_required: If and only if the box was opened.
+      - {ref: box.tier, requirement_level: recommended}
+      - {ref: safe_room.id, requirement_level: recommended}
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service

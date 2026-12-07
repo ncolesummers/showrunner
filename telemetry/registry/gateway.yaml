@@ -1,0 +1,16 @@
+file_format: definition/2
+
+# Wide events owned by the gateway. See ADR 2, "Contract fields".
+spans:
+  - type: gateway.match_route
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: A request that matches no route. Its outcome is ok, because the client caused it.
+    name:
+      templates: ["{http.request.method}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+    entity_associations:
+      - service
