@@ -66,6 +66,10 @@ func start(ctx context.Context, exporter sdktrace.SpanExporter, buildAttrs []att
 		// would erase the wide event. This also overrides OTEL_TRACES_SAMPLER.
 		sdktrace.WithSampler(sdktrace.AlwaysSample()),
 		sdktrace.WithBatcher(exporter),
+		// Ending a span while a panic unwinds would copy the panic value onto
+		// it, and the value can hold anything. Handler and RunJob record a
+		// panic themselves, with a fixed message.
+		sdktrace.WithoutPanicRecording(),
 	)
 	otel.SetTracerProvider(provider)
 	// Until a propagator is set, the global one drops every inbound traceparent.
