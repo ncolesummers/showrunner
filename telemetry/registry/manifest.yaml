@@ -1,0 +1,10 @@
+file_format: definition_manifest/2.0
+name: showrunner
+description: Wide events emitted by showrunner services. See ADR 2 and ADR 6.
+schema_url: https://github.com/ncolesummers/showrunner/schemas/0.1.0
+stability: development
+dependencies:
+  # Semantic conventions v1.45.0, pinned to the commit its tag points to,
+  # because a tag can move. Upgrading is its own PR.
+  - schema_url: https://opentelemetry.io/schemas/1.45.0
+    registry_path: https://github.com/open-telemetry/semantic-conventions.git@fb30ca17193b551473b1f43c315482918ab6987c[model]

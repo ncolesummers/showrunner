@@ -29,7 +29,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint check
+.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check check
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -76,4 +76,16 @@ vuln: ## Scan for known vulnerabilities
 docs-lint: ## Lint prose in tracked Markdown files
 	git ls-files -z '*.md' | xargs -0 vale
 
-check: fmt-check lint cover docs-lint ## Everything CI runs
+REGISTRY := telemetry/registry
+VIOLATIONS := telemetry/testdata/violations
+
+# The second step proves each policy still fires: the fixture breaks every
+# policy once, and the IDs Weaver reports must match want.txt exactly.
+registry-check: ## Check the telemetry registry against its policies
+	weaver registry check --v2 -r $(REGISTRY) -p $(REGISTRY)/policies
+	diff $(VIOLATIONS)/want.txt <( \
+		{ weaver registry check --v2 -r $(VIOLATIONS) -p $(REGISTRY)/policies \
+			--diagnostic-format json --diagnostic-stdout 2>/dev/null || true; } \
+		| grep -o '"id": "showrunner_[a-z_]*"' | sed 's/"id": "\(.*\)"/\1/' | LC_ALL=C sort)
+
+check: fmt-check lint cover docs-lint registry-check ## Everything CI runs

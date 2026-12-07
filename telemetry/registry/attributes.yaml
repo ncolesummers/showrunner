@@ -1,0 +1,121 @@
+file_format: definition/2
+
+# Fields the project defines. Upstream fields are referenced, never redefined.
+attributes:
+  - key: showrunner.event.name
+    type: string
+    stability: development
+    brief: Name of the unit of work this wide event describes.
+    examples: ["loot.open_box"]
+  - key: showrunner.subsystem
+    type: string
+    stability: development
+    brief: Subsystem that owns the unit of work.
+    examples: ["loot"]
+  - key: showrunner.outcome
+    type:
+      members:
+        - {id: ok, value: "ok", stability: development}
+        - {id: error, value: "error", stability: development}
+    stability: development
+    brief: How the unit of work ended. A 4xx is ok, because the client caused it.
+  - key: crawler.id
+    type: string
+    stability: development
+    brief: Identifier of the crawler.
+    examples: ["c_01J9"]
+  - key: box.id
+    type: string
+    stability: development
+    brief: Identifier of the loot box.
+    examples: ["b_01J9"]
+  - key: box.tier
+    type: string
+    stability: development
+    brief: Tier of the loot box.
+    examples: ["gold"]
+  - key: box.source
+    type:
+      members:
+        - {id: achievement, value: "achievement", stability: development}
+        - {id: floor_clear, value: "floor_clear", stability: development}
+    stability: development
+    brief: How the crawler earned the box.
+  - key: box.count
+    type: int
+    stability: development
+    brief: Number of queued boxes released for one safe-room entry.
+    examples: [3]
+  - key: box.item_count
+    type: int
+    stability: development
+    brief: Number of items rolled into the box.
+    examples: [3]
+  - key: box.release.trigger
+    type:
+      members:
+        - {id: safe_room_entry, value: "safe_room_entry", stability: development}
+        - {id: earned_in_safe_room, value: "earned_in_safe_room", stability: development}
+    stability: development
+    brief: Why a queued box was released.
+  - key: box.release.latency_ms
+    type: int
+    stability: development
+    brief: Time from the trigger until the box is openable, in milliseconds.
+    examples: [12]
+  - key: box.release.attempt
+    type: int
+    stability: development
+    brief: Release attempt number, starting at 1.
+    examples: [1]
+  - key: safe_room.id
+    type: string
+    stability: development
+    brief: Identifier of the safe room.
+    examples: ["sr_01J9"]
+  - key: safe_room.visit.id
+    type: string
+    stability: development
+    brief: Identifier of one visit to a safe room.
+    examples: ["v_01J9"]
+  - key: safe_room.visit.entered_at
+    type: string
+    stability: development
+    brief: When the crawler entered the safe room, RFC 3339 in UTC with milliseconds.
+    examples: ["2026-12-06T17:00:00.000Z"]
+  - key: floor.number
+    type: int
+    stability: development
+    brief: Dungeon floor number.
+    examples: [3]
+
+attribute_groups:
+  - id: wide_event.contract
+    visibility: public
+    stability: development
+    brief: Fields every wide event carries. Shared code sets them, never a handler.
+    attributes:
+      - {ref: showrunner.event.name, requirement_level: required}
+      - {ref: showrunner.subsystem, requirement_level: required}
+      - {ref: showrunner.outcome, requirement_level: required}
+      - ref: error.type
+        requirement_level:
+          conditionally_required: If and only if showrunner.outcome is error.
+
+  - id: wide_event.http
+    visibility: public
+    stability: development
+    brief: Fields HTTP instrumentation sets on every wide event for a request.
+    attributes:
+      - {ref: http.request.method, requirement_level: required}
+      - {ref: http.response.status_code, requirement_level: required}
+      - {ref: url.scheme, requirement_level: required}
+      - {ref: url.path, requirement_level: required}
+      - ref: http.route
+        requirement_level:
+          conditionally_required: If and only if a route matched.
+      - {ref: server.address, requirement_level: recommended}
+      - {ref: network.protocol.version, requirement_level: recommended}
+      - {ref: user_agent.original, requirement_level: recommended}
+      - {ref: http.request.body.size, requirement_level: recommended}
+      - {ref: http.response.body.size, requirement_level: recommended}
