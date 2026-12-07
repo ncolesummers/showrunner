@@ -7,6 +7,9 @@ package wideevent
 
 import "go.opentelemetry.io/otel/attribute"
 
+// AccountIDKey is "account.id": Identifier of the account a passkey belongs to.
+const AccountIDKey = attribute.Key("account.id")
+
 // AchievementAwardAttemptKey is "achievement.award.attempt": Award attempt number, starting at 1.
 const AchievementAwardAttemptKey = attribute.Key("achievement.award.attempt")
 
@@ -103,6 +106,30 @@ const CrawlerIDKey = attribute.Key("crawler.id")
 // FloorNumberKey is "floor.number": Dungeon floor number.
 const FloorNumberKey = attribute.Key("floor.number")
 
+// PasskeyChallengeIDKey is "passkey.challenge.id": Identifier of a sign-in challenge. Not the challenge itself.
+const PasskeyChallengeIDKey = attribute.Key("passkey.challenge.id")
+
+// PasskeySignInResultKey is "passkey.sign_in.result": How identity decided a passkey sign-in.
+const PasskeySignInResultKey = attribute.Key("passkey.sign_in.result")
+
+// PasskeySignInResultVerified is passkey.sign_in.result = "verified".
+var PasskeySignInResultVerified = PasskeySignInResultKey.String("verified")
+
+// PasskeySignInResultUnknownCredential is passkey.sign_in.result = "unknown_credential".
+var PasskeySignInResultUnknownCredential = PasskeySignInResultKey.String("unknown_credential")
+
+// PasskeySignInResultBadSignature is passkey.sign_in.result = "bad_signature".
+var PasskeySignInResultBadSignature = PasskeySignInResultKey.String("bad_signature")
+
+// PasskeySignInResultChallengeNotFound is passkey.sign_in.result = "challenge_not_found".
+var PasskeySignInResultChallengeNotFound = PasskeySignInResultKey.String("challenge_not_found")
+
+// PasskeySignInResultChallengeExpired is passkey.sign_in.result = "challenge_expired".
+var PasskeySignInResultChallengeExpired = PasskeySignInResultKey.String("challenge_expired")
+
+// PasskeySignInResultMalformed is passkey.sign_in.result = "malformed".
+var PasskeySignInResultMalformed = PasskeySignInResultKey.String("malformed")
+
 // SafeRoomIDKey is "safe_room.id": Identifier of the safe room.
 const SafeRoomIDKey = attribute.Key("safe_room.id")
 
@@ -133,6 +160,7 @@ const SponsorIDKey = attribute.Key("sponsor.id")
 // Defined is every key the project defines. Every other key in Events comes
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
+	AccountIDKey:                 true,
 	AchievementAwardAttemptKey:   true,
 	AchievementAwardDuplicateKey: true,
 	AchievementAwardLatencyMsKey: true,
@@ -158,6 +186,8 @@ var Defined = map[attribute.Key]bool{
 	BoxTierKey:                   true,
 	CrawlerIDKey:                 true,
 	FloorNumberKey:               true,
+	PasskeyChallengeIDKey:        true,
+	PasskeySignInResultKey:       true,
 	SafeRoomIDKey:                true,
 	SafeRoomVisitEnteredAtKey:    true,
 	SafeRoomVisitIDKey:           true,
@@ -279,6 +309,48 @@ var Events = map[string]Event{
 			"http.response.status_code": {Presence: Required},
 			"http.route":                {Presence: Conditional, Condition: "If and only if a route matched."},
 			"network.protocol.version":  {Presence: Recommended},
+			"server.address":            {Presence: Recommended},
+			"showrunner.event.name":     {Presence: Required},
+			"showrunner.outcome":        {Presence: Required},
+			"showrunner.subsystem":      {Presence: Required},
+			"url.path":                  {Presence: Required},
+			"url.scheme":                {Presence: Required},
+			"user_agent.original":       {Presence: Recommended},
+		},
+	},
+	"identity.begin_sign_in": {
+		Kind: "server",
+		Fields: map[attribute.Key]Field{
+			"error.type":                {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"http.request.body.size":    {Presence: Recommended},
+			"http.request.method":       {Presence: Required},
+			"http.response.body.size":   {Presence: Recommended},
+			"http.response.status_code": {Presence: Required},
+			"http.route":                {Presence: Conditional, Condition: "If and only if a route matched."},
+			"network.protocol.version":  {Presence: Recommended},
+			"passkey.challenge.id":      {Presence: Conditional, Condition: "If and only if a challenge was issued."},
+			"server.address":            {Presence: Recommended},
+			"showrunner.event.name":     {Presence: Required},
+			"showrunner.outcome":        {Presence: Required},
+			"showrunner.subsystem":      {Presence: Required},
+			"url.path":                  {Presence: Required},
+			"url.scheme":                {Presence: Required},
+			"user_agent.original":       {Presence: Recommended},
+		},
+	},
+	"identity.finish_sign_in": {
+		Kind: "server",
+		Fields: map[attribute.Key]Field{
+			"account.id":                {Presence: Conditional, Condition: "If and only if the passkey was found."},
+			"error.type":                {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"http.request.body.size":    {Presence: Recommended},
+			"http.request.method":       {Presence: Required},
+			"http.response.body.size":   {Presence: Recommended},
+			"http.response.status_code": {Presence: Required},
+			"http.route":                {Presence: Conditional, Condition: "If and only if a route matched."},
+			"network.protocol.version":  {Presence: Recommended},
+			"passkey.challenge.id":      {Presence: Conditional, Condition: "If and only if the body decoded."},
+			"passkey.sign_in.result":    {Presence: Conditional, Condition: "If and only if identity decided the sign-in."},
 			"server.address":            {Presence: Recommended},
 			"showrunner.event.name":     {Presence: Required},
 			"showrunner.outcome":        {Presence: Required},

@@ -169,6 +169,27 @@ attributes:
     stability: development
     brief: Audit attempt number, starting at 1.
     examples: [1]
+  - key: account.id
+    type: string
+    stability: development
+    brief: Identifier of the account a passkey belongs to.
+    examples: ["ac_01J9"]
+  - key: passkey.challenge.id
+    type: string
+    stability: development
+    brief: Identifier of a sign-in challenge. Not the challenge itself.
+    examples: ["ch_01J9"]
+  - key: passkey.sign_in.result
+    type:
+      members:
+        - {id: verified, value: "verified", stability: development}
+        - {id: unknown_credential, value: "unknown_credential", stability: development}
+        - {id: bad_signature, value: "bad_signature", stability: development}
+        - {id: challenge_not_found, value: "challenge_not_found", stability: development}
+        - {id: challenge_expired, value: "challenge_expired", stability: development}
+        - {id: malformed, value: "malformed", stability: development}
+    stability: development
+    brief: How identity decided a passkey sign-in.
 
 attribute_groups:
   - id: wide_event.contract
