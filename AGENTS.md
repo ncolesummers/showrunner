@@ -73,7 +73,7 @@ web/                       React app, embedded in the gateway binary
 - Refactors, renames, and generated code get their own PR. Tests ship with the code they cover.
 - Every PR leaves `main` green and deployable.
 - The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label for another pass.
-- After a workflow change merges, rebase open stacks onto `main` (`gh stack rebase`). The reviewer skips a PR whose workflow file differs from `main`, and still reports success.
+- After a workflow change merges, rebase open stacks onto `main` (`gh stack rebase`), then add the `re-review` label to each PR whose review was skipped. The reviewer skips a PR whose workflow file differs from `main`, and still reports success.
 
 ## Writing
 
