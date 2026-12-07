@@ -47,9 +47,12 @@ spans:
       - ref: achievement.qualified_at
         requirement_level:
           conditionally_required: If and only if the message decoded.
+      - ref: achievement.award.duplicate
+        requirement_level:
+          conditionally_required: If and only if achievements looked up the pair.
       - ref: achievement.award.latency_ms
         requirement_level:
-          conditionally_required: If and only if the award is recorded when the attempt ends.
+          conditionally_required: If and only if this attempt recorded the award.
       - {ref: floor.number, requirement_level: recommended}
     entity_associations:
       - service

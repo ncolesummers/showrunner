@@ -10,6 +10,9 @@ import "go.opentelemetry.io/otel/attribute"
 // AchievementAwardAttemptKey is "achievement.award.attempt": Award attempt number, starting at 1.
 const AchievementAwardAttemptKey = attribute.Key("achievement.award.attempt")
 
+// AchievementAwardDuplicateKey is "achievement.award.duplicate": Whether the crawler already had this achievement when the award was looked up.
+const AchievementAwardDuplicateKey = attribute.Key("achievement.award.duplicate")
+
 // AchievementAwardLatencyMsKey is "achievement.award.latency_ms": Time from the qualifying fact until the award is recorded, in milliseconds.
 const AchievementAwardLatencyMsKey = attribute.Key("achievement.award.latency_ms")
 
@@ -95,6 +98,7 @@ const ShowrunnerSubsystemKey = attribute.Key("showrunner.subsystem")
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
 	AchievementAwardAttemptKey:   true,
+	AchievementAwardDuplicateKey: true,
 	AchievementAwardLatencyMsKey: true,
 	AchievementIDKey:             true,
 	AchievementMatchCountKey:     true,
@@ -148,7 +152,8 @@ var Events = map[string]Event{
 		Kind: "consumer",
 		Fields: map[attribute.Key]Field{
 			"achievement.award.attempt":    {Presence: Required},
-			"achievement.award.latency_ms": {Presence: Conditional, Condition: "If and only if the award is recorded when the attempt ends."},
+			"achievement.award.duplicate":  {Presence: Conditional, Condition: "If and only if achievements looked up the pair."},
+			"achievement.award.latency_ms": {Presence: Conditional, Condition: "If and only if this attempt recorded the award."},
 			"achievement.id":               {Presence: Conditional, Condition: "If and only if the message decoded."},
 			"achievement.qualified_at":     {Presence: Conditional, Condition: "If and only if the message decoded."},
 			"crawler.id":                   {Presence: Conditional, Condition: "If and only if the message decoded."},

@@ -118,6 +118,10 @@ attributes:
     stability: development
     brief: Award attempt number, starting at 1.
     examples: [1]
+  - key: achievement.award.duplicate
+    type: boolean
+    stability: development
+    brief: Whether the crawler already had this achievement when the award was looked up.
 
 attribute_groups:
   - id: wide_event.contract

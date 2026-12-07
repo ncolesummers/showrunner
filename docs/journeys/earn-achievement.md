@@ -6,8 +6,8 @@ A crawler does something an achievement rewards, such as clearing a floor. The f
 
 ## Steps
 
-1. `achievements` consumes the qualifying fact and evaluates its rules. The rules are compiled into its engine, so a rule match needs no I/O. It publishes one award message per matched achievement on its own JetStream subject. Each award message is a unit of work of its own, so a fact that matches two achievements emits two award events.
-2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once, so a second match for the same crawler and achievement records nothing new.
+1. `achievements` consumes the qualifying fact and loads the achievements the crawler already has. Its engine, with the rules compiled in, takes the fact and that list and returns the achievements newly earned. `achievements` publishes one award message per new achievement on its own JetStream subject. Each award message is a unit of work of its own, so a fact that earns two achievements emits two award events.
+2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once. Two facts handled at the same moment can both earn the same achievement, so the second award finds the pair already recorded. It records nothing, and its event says it was a duplicate.
 3. `loot` consumes the award and queues a box with `box.source` of `achievement`. From here the journey continues as [open a loot box](open-loot-box.md).
 
 ## Wide events
@@ -17,21 +17,22 @@ Fields in bold feed the achievement latency SLI.
 | Step | Event | Emitted by | Fields |
 |---|---|---|---|
 | 1, per fact | `achievements.evaluate_progress` | `achievements` | `crawler.id`, `achievement.trigger.type`, `achievement.match.count`, `floor.number`, `showrunner.outcome` |
-| 2, per award | `achievements.award_achievement` | `achievements` | **`crawler.id`**, **`achievement.id`**, `achievement.qualified_at`, `achievement.award.attempt`, **`achievement.award.latency_ms`**, `floor.number`, **`showrunner.outcome`** |
+| 2, per award | `achievements.award_achievement` | `achievements` | **`crawler.id`**, **`achievement.id`**, `achievement.qualified_at`, `achievement.award.attempt`, **`achievement.award.duplicate`**, **`achievement.award.latency_ms`**, `floor.number`, **`showrunner.outcome`** |
 | 3 | `loot.queue_box` | `loot` | `crawler.id`, `box.id`, `box.tier`, `box.source`, `floor.number`, `showrunner.outcome` |
 
 - `achievement.trigger.type` is the `ce-type` of the qualifying fact.
 - `achievement.qualified_at` is the `ce-time` of the qualifying fact, carried on the award message.
-- `achievement.award.latency_ms` runs from `achievement.qualified_at` until the award is recorded.
-- `achievements.award_achievement` fires once per attempt. A redelivered award fires again with a higher `achievement.award.attempt`.
+- `achievement.award.duplicate` is `true` when the pair was already recorded. A duplicate has no `achievement.award.latency_ms`.
+- `achievement.award.latency_ms` runs from `achievement.qualified_at` until this attempt records the award.
+- `achievements.award_achievement` fires once per attempt. A redelivered award fires again with a higher `achievement.award.attempt`. A redelivered evaluation publishes its award messages again, which start over at attempt 1, until #73 gives them stable IDs that JetStream can drop as copies.
 
 ## SLI and target
 
-- **Valid event:** one per `crawler.id` and `achievement.id`, across `achievements.award_achievement` events. Attempts for the same pair count once.
+- **Valid event:** one per `crawler.id` and `achievement.id`, across `achievements.award_achievement` events that are not duplicates. Attempts for the same pair count once. A duplicate is left out, so a pair earned long ago does not come back into the window.
 - **Good event:** the pair has an attempt with `showrunner.outcome` of `ok` and `achievement.award.latency_ms` from 0 to 2000.
 - **Target:** 99.5% over a rolling 28 days. Placeholder until there is data.
 
-The latency starts at the qualifying fact, so a failed evaluation that JetStream redelivers shows up as a late, bad award. An evaluation that never succeeds publishes no award message, and a rule that should match but does not emits nothing either, so the SLI cannot see them. Errors on `achievements.evaluate_progress` need an alert of their own.
+The latency starts at the qualifying fact, so a failed evaluation that JetStream redelivers shows up as a late, bad award. An evaluation that never succeeds publishes no award message, and a rule that should match but does not emits nothing either, so the SLI cannot see them. Nor can it count an award message that does not decode: that event has no `crawler.id` or `achievement.id`, however often JetStream redelivers it. Errors on `achievements.evaluate_progress` and undecodable awards need an alert of their own (#76).
 
 The latency subtracts a time stamped by another host, so clock skew lands in it, as in the loot journey. Both hosts sync with NTP. A negative latency counts as bad and means the skew needs investigating.
 
