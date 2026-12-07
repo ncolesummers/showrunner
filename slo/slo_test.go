@@ -203,12 +203,12 @@ spec:
           metricSource:
             type: clickhouse
             spec:
-              query: SELECT count() FROM events WHERE release_latency_ms <= 5000
+              query: SELECT count() FROM otel_traces WHERE toInt64OrNull(SpanAttributes['box.release.latency_ms']) <= 5000
         total:
           metricSource:
             type: clickhouse
             spec:
-              query: SELECT count() FROM events
+              query: SELECT count() FROM otel_traces
   timeWindow:
     - duration: 28d
       isRolling: true
@@ -243,7 +243,7 @@ spec:
     thresholdMetric:
       source: clickhouse
       queryType: query
-      query: SELECT release_latency_ms FROM events
+      query: SELECT toInt64OrNull(SpanAttributes['box.release.latency_ms']) FROM otel_traces
   timeWindows:
     - unit: Day
       count: 28
