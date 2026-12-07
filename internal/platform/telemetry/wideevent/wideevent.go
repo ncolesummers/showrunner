@@ -97,8 +97,17 @@ var BoxSourceFloorClear = BoxSourceKey.String("floor_clear")
 // BoxTierKey is "box.tier": Tier of the loot box.
 const BoxTierKey = attribute.Key("box.tier")
 
+// CrawlerEvacuationAttemptKey is "crawler.evacuation.attempt": Evacuation attempt number, starting at 1.
+const CrawlerEvacuationAttemptKey = attribute.Key("crawler.evacuation.attempt")
+
 // CrawlerIDKey is "crawler.id": Identifier of the crawler.
 const CrawlerIDKey = attribute.Key("crawler.id")
+
+// FloorCollapseLagMsKey is "floor.collapse.lag_ms": How late the collapse started after the floor's countdown reached zero, in milliseconds.
+const FloorCollapseLagMsKey = attribute.Key("floor.collapse.lag_ms")
+
+// FloorEvacuationCrawlerCountKey is "floor.evacuation.crawler_count": Number of crawlers on a collapsed floor, each sent one evacuation message.
+const FloorEvacuationCrawlerCountKey = attribute.Key("floor.evacuation.crawler_count")
 
 // FloorNumberKey is "floor.number": Dungeon floor number.
 const FloorNumberKey = attribute.Key("floor.number")
@@ -163,40 +172,43 @@ const SponsorIDKey = attribute.Key("sponsor.id")
 // Defined is every key the project defines. Every other key in Events comes
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
-	AchievementAwardAttemptKey:   true,
-	AchievementAwardDuplicateKey: true,
-	AchievementAwardLatencyMsKey: true,
-	AchievementIDKey:             true,
-	AchievementMatchCountKey:     true,
-	AchievementQualifiedAtKey:    true,
-	AchievementTriggerTypeKey:    true,
-	AuctionBidCountKey:           true,
-	AuctionCloseLagMsKey:         true,
-	AuctionIDKey:                 true,
-	BidAmountKey:                 true,
-	BidAuditAttemptKey:           true,
-	BidIDKey:                     true,
-	BidPresentKey:                true,
-	BidResultKey:                 true,
-	BoxCountKey:                  true,
-	BoxIDKey:                     true,
-	BoxItemCountKey:              true,
-	BoxReleaseAttemptKey:         true,
-	BoxReleaseLatencyMsKey:       true,
-	BoxReleaseTriggerKey:         true,
-	BoxSourceKey:                 true,
-	BoxTierKey:                   true,
-	CrawlerIDKey:                 true,
-	FloorNumberKey:               true,
-	PasskeyChallengeIDKey:        true,
-	PasskeySignInResultKey:       true,
-	SafeRoomIDKey:                true,
-	SafeRoomVisitEnteredAtKey:    true,
-	SafeRoomVisitIDKey:           true,
-	ShowrunnerEventNameKey:       true,
-	ShowrunnerOutcomeKey:         true,
-	ShowrunnerSubsystemKey:       true,
-	SponsorIDKey:                 true,
+	AchievementAwardAttemptKey:     true,
+	AchievementAwardDuplicateKey:   true,
+	AchievementAwardLatencyMsKey:   true,
+	AchievementIDKey:               true,
+	AchievementMatchCountKey:       true,
+	AchievementQualifiedAtKey:      true,
+	AchievementTriggerTypeKey:      true,
+	AuctionBidCountKey:             true,
+	AuctionCloseLagMsKey:           true,
+	AuctionIDKey:                   true,
+	BidAmountKey:                   true,
+	BidAuditAttemptKey:             true,
+	BidIDKey:                       true,
+	BidPresentKey:                  true,
+	BidResultKey:                   true,
+	BoxCountKey:                    true,
+	BoxIDKey:                       true,
+	BoxItemCountKey:                true,
+	BoxReleaseAttemptKey:           true,
+	BoxReleaseLatencyMsKey:         true,
+	BoxReleaseTriggerKey:           true,
+	BoxSourceKey:                   true,
+	BoxTierKey:                     true,
+	CrawlerEvacuationAttemptKey:    true,
+	CrawlerIDKey:                   true,
+	FloorCollapseLagMsKey:          true,
+	FloorEvacuationCrawlerCountKey: true,
+	FloorNumberKey:                 true,
+	PasskeyChallengeIDKey:          true,
+	PasskeySignInResultKey:         true,
+	SafeRoomIDKey:                  true,
+	SafeRoomVisitEnteredAtKey:      true,
+	SafeRoomVisitIDKey:             true,
+	ShowrunnerEventNameKey:         true,
+	ShowrunnerOutcomeKey:           true,
+	ShowrunnerSubsystemKey:         true,
+	SponsorIDKey:                   true,
 }
 
 // Presence is one of ADR 2's three presence levels.
@@ -278,6 +290,32 @@ var Events = map[string]Event{
 			"user_agent.original":        {Presence: Recommended},
 		},
 	},
+	"crawlers.evacuate_crawler": {
+		Kind: "consumer",
+		Fields: map[attribute.Key]Field{
+			"crawler.evacuation.attempt": {Presence: Required},
+			"crawler.id":                 {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"error.type":                 {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"floor.number":               {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"safe_room.id":               {Presence: Conditional, Condition: "If and only if a visit started."},
+			"safe_room.visit.entered_at": {Presence: Conditional, Condition: "If and only if a visit started."},
+			"safe_room.visit.id":         {Presence: Conditional, Condition: "If and only if a visit started."},
+			"showrunner.event.name":      {Presence: Required},
+			"showrunner.outcome":         {Presence: Required},
+			"showrunner.subsystem":       {Presence: Required},
+		},
+	},
+	"crawlers.evacuate_floor": {
+		Kind: "consumer",
+		Fields: map[attribute.Key]Field{
+			"error.type":                     {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"floor.evacuation.crawler_count": {Presence: Conditional, Condition: "If and only if the floor\u0027s crawlers were listed."},
+			"floor.number":                   {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"showrunner.event.name":          {Presence: Required},
+			"showrunner.outcome":             {Presence: Required},
+			"showrunner.subsystem":           {Presence: Required},
+		},
+	},
 	"crawlers.leave_safe_room": {
 		Kind: "server",
 		Fields: map[attribute.Key]Field{
@@ -299,6 +337,17 @@ var Events = map[string]Event{
 			"url.path":                  {Presence: Required},
 			"url.scheme":                {Presence: Required},
 			"user_agent.original":       {Presence: Recommended},
+		},
+	},
+	"floors.collapse_floor": {
+		Kind: "internal",
+		Fields: map[attribute.Key]Field{
+			"error.type":            {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"floor.collapse.lag_ms": {Presence: Recommended},
+			"floor.number":          {Presence: Required},
+			"showrunner.event.name": {Presence: Required},
+			"showrunner.outcome":    {Presence: Required},
+			"showrunner.subsystem":  {Presence: Required},
 		},
 	},
 	"gateway.match_route": {

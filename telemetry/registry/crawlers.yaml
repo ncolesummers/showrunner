@@ -45,3 +45,54 @@ spans:
       - {ref: floor.number, requirement_level: recommended}
     entity_associations:
       - service
+
+  # Journey: docs/journeys/collapse-floor.md.
+  - type: crawlers.evacuate_floor
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: crawlers consumes a floor collapse and publishes one evacuation message per crawler on the floor.
+    name:
+      note: The constant `crawlers.evacuate_floor`.
+    attributes:
+      - ref_group: wide_event.contract
+      - ref: floor.number
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: floor.evacuation.crawler_count
+        requirement_level:
+          conditionally_required: If and only if the floor's crawlers were listed.
+    entity_associations:
+      - service
+
+  - type: crawlers.evacuate_crawler
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: crawlers drops one crawler from a collapsed floor into the next floor's landing safe room.
+    note: >-
+      floor.number is the collapsed floor. The landing safe room is on the
+      floor below. crawler.evacuation.attempt is the message's JetStream
+      delivery count, so it is known even when the payload does not decode.
+    name:
+      note: The constant `crawlers.evacuate_crawler`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: crawler.evacuation.attempt, requirement_level: required}
+      - ref: crawler.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: floor.number
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: safe_room.id
+        requirement_level:
+          conditionally_required: If and only if a visit started.
+      - ref: safe_room.visit.id
+        requirement_level:
+          conditionally_required: If and only if a visit started.
+      - ref: safe_room.visit.entered_at
+        requirement_level:
+          conditionally_required: If and only if a visit started.
+    entity_associations:
+      - service

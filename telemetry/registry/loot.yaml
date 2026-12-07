@@ -4,7 +4,8 @@ file_format: definition/2
 #
 # Presence, for every event in this registry:
 # - Required: a value the work has before it does anything, such as a path
-#   parameter of its route or the delivery count of its message.
+#   parameter of its route, the argument of its scheduled job, or the
+#   delivery count of its message.
 # - Conditionally required: a value that exists only once something happened.
 #   The condition names that happening, such as "the message decoded", never
 #   the outcome, because a 4xx has an outcome of ok while nothing happened.
