@@ -1,0 +1,27 @@
+# The Collector for the local stack: OTLP over HTTP in, ClickHouse out.
+# See docs/adr/0007-run-the-local-stack-with-docker-compose.md.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+exporters:
+  clickhouse:
+    endpoint: clickhouse://clickhouse:9000
+    username: showrunner
+    password: showrunner
+    # 35 days: the 28-day SLO window plus 7. It applies only when the exporter
+    # first creates the table. An integration test checks it against slo/.
+    ttl: 840h
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [clickhouse]

@@ -1,0 +1,78 @@
+# The local stack. See docs/adr/0007-run-the-local-stack-with-docker-compose.md.
+# Start it with make up, which passes ports.env. Each image is tag@digest:
+# Docker pulls by the digest, and the tag is for the reader.
+name: showrunner
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    environment:
+      # Development credentials, not secrets.
+      POSTGRES_USER: showrunner
+      POSTGRES_PASSWORD: showrunner
+      POSTGRES_DB: showrunner
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?run make up, which passes ports.env}:5432"
+    volumes:
+      # The Postgres 18 image keeps its data here, not in a data subdirectory.
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "showrunner", "--dbname", "showrunner"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  nats:
+    # The Alpine image, because the default one has no wget for the check.
+    image: nats:2.15.3-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    command: ["--jetstream", "--store_dir", "/data", "--http_port", "8222"]
+    ports:
+      - "127.0.0.1:${NATS_PORT:?run make up, which passes ports.env}:4222"
+    volumes:
+      - nats:/data
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--output-document", "-", "http://127.0.0.1:8222/healthz"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.57.3@sha256:ceb5fa97b5df91f1f4226f1150351f82146b7eec783441da8ed567c77fd76294
+    environment:
+      # Development credentials, not secrets. Tables go in the default
+      # database, so the SLI queries can name otel_traces without one.
+      CLICKHOUSE_USER: showrunner
+      CLICKHOUSE_PASSWORD: showrunner
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:?run make up, which passes ports.env}:8123"
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "showrunner", "--password", "showrunner", "--query", "SELECT 1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
+    command: ["--config=/etc/otelcol/config.yaml"]
+    # The image has no shell, so there is no health check here. make up polls
+    # the health_check extension from the host.
+    ports:
+      - "127.0.0.1:${COLLECTOR_OTLP_HTTP_PORT:?run make up, which passes ports.env}:4318"
+      - "127.0.0.1:${COLLECTOR_HEALTH_PORT:?run make up, which passes ports.env}:13133"
+    volumes:
+      - ./otelcol.yaml:/etc/otelcol/config.yaml:ro
+    depends_on:
+      # The exporter creates its tables at startup, and exits if it cannot.
+      clickhouse:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  nats:
+  clickhouse:

@@ -14,6 +14,16 @@ make check         # everything CI runs
 go run ./cmd/gateway
 ```
 
+Integration tests also need Docker with the Compose plugin. They run against the local stack: Postgres, NATS, ClickHouse, and the OpenTelemetry Collector.
+
+```sh
+make up                 # start the stack and wait until it is ready
+make test-integration
+make down               # stop it and keep its data; make wipe deletes the data
+```
+
+The host ports are in [deploy/local/ports.env](deploy/local/ports.env). A variable of the same name in the environment overrides one.
+
 `make help` lists the other targets.
 
 ## How work lands

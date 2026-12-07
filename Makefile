@@ -29,7 +29,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check registry-gen registry-drift check
+.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -64,8 +64,30 @@ test: ## Unit tests, short mode
 test-race: ## Unit tests with the race detector and coverage
 	go test -race -count=1 -coverpkg=./internal/... -coverprofile=coverage.out ./...
 
-test-integration: ## Integration tests, need Docker
+test-integration: ## Integration tests, need the local stack: make up
 	go test -race -count=1 -tags=integration ./...
+
+# The local stack. See ADR 7.
+COMPOSE := docker compose --env-file deploy/local/ports.env --file deploy/local/compose.yaml
+
+# Compose cannot check the Collector's health, because its image has no shell.
+# So the second step asks its health_check extension, for up to 30 seconds.
+up: ## Start the local stack and wait until it is ready
+	$(COMPOSE) up --detach --wait
+	@addr="$$($(COMPOSE) port collector 13133)"; \
+	for _ in $$(seq 1 30); do \
+		if curl --silent --fail --output /dev/null "http://$$addr/"; then exit 0; fi; \
+		sleep 1; \
+	done; \
+	echo "collector: not ready after 30 s" >&2; \
+	$(COMPOSE) logs --tail 20 collector >&2; \
+	exit 1
+
+down: ## Stop the local stack and keep its data
+	$(COMPOSE) down
+
+wipe: ## Stop the local stack and delete its data
+	$(COMPOSE) down --volumes
 
 cover: test-race ## Enforce the coverage floor
 	scripts/check-coverage.sh coverage.out .coverage-floor
