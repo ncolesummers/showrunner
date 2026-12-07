@@ -97,6 +97,9 @@ var BoxSourceFloorClear = BoxSourceKey.String("floor_clear")
 // BoxTierKey is "box.tier": Tier of the loot box.
 const BoxTierKey = attribute.Key("box.tier")
 
+// CrawlerEvacuationAttemptKey is "crawler.evacuation.attempt": Evacuation attempt number, starting at 1.
+const CrawlerEvacuationAttemptKey = attribute.Key("crawler.evacuation.attempt")
+
 // CrawlerIDKey is "crawler.id": Identifier of the crawler.
 const CrawlerIDKey = attribute.Key("crawler.id")
 
@@ -192,6 +195,7 @@ var Defined = map[attribute.Key]bool{
 	BoxReleaseTriggerKey:           true,
 	BoxSourceKey:                   true,
 	BoxTierKey:                     true,
+	CrawlerEvacuationAttemptKey:    true,
 	CrawlerIDKey:                   true,
 	FloorCollapseLagMsKey:          true,
 	FloorEvacuationCrawlerCountKey: true,
@@ -289,6 +293,7 @@ var Events = map[string]Event{
 	"crawlers.evacuate_crawler": {
 		Kind: "consumer",
 		Fields: map[attribute.Key]Field{
+			"crawler.evacuation.attempt": {Presence: Required},
 			"crawler.id":                 {Presence: Conditional, Condition: "If and only if the message decoded."},
 			"error.type":                 {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
 			"floor.number":               {Presence: Conditional, Condition: "If and only if the message decoded."},

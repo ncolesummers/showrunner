@@ -70,11 +70,15 @@ spans:
     requirement_level: recommended
     stability: development
     brief: crawlers drops one crawler from a collapsed floor into the next floor's landing safe room.
-    note: floor.number is the collapsed floor. The landing safe room is on the floor below.
+    note: >-
+      floor.number is the collapsed floor. The landing safe room is on the
+      floor below. crawler.evacuation.attempt is the message's JetStream
+      delivery count, so it is known even when the payload does not decode.
     name:
       note: The constant `crawlers.evacuate_crawler`.
     attributes:
       - ref_group: wide_event.contract
+      - {ref: crawler.evacuation.attempt, requirement_level: required}
       - ref: crawler.id
         requirement_level:
           conditionally_required: If and only if the message decoded.

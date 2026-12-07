@@ -197,6 +197,11 @@ attributes:
     stability: development
     brief: Number of crawlers on a collapsed floor, each sent one evacuation message.
     examples: [40]
+  - key: crawler.evacuation.attempt
+    type: int
+    stability: development
+    brief: Evacuation attempt number, starting at 1.
+    examples: [1]
 
 attribute_groups:
   - id: wide_event.contract
