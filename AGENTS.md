@@ -47,7 +47,7 @@ web/                       React app, embedded in the gateway binary
 
 ## Naming
 
-Engine and access names follow `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`. In short: an engine function is named for the rule it performs, and an access method for the business action, never for storage. Generated sqlc query names are exempt until #97 decides them.
+Engine and access names follow `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`. In short: an engine function is named for the rule it performs, and an access method for the business action, never for storage. A sqlc query follows the same rule, as `docs/adr/0009-reach-postgres-with-pgx-and-sqlc.md` says.
 
 ## Definition of done
 
