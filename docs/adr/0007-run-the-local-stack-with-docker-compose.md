@@ -32,7 +32,7 @@ Each image is written as `tag@sha256:digest`. Docker pulls by the digest, and th
 | ClickHouse | `clickhouse/clickhouse-server:26.8.57.3` | `sha256:ceb5fa97b5df91f1f4226f1150351f82146b7eec783441da8ed567c77fd76294` |
 | Collector | `otel/opentelemetry-collector-contrib:0.166.0` | `sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f` |
 
-- Postgres 18.7, not 19.0, which was two weeks old on the probe date and had no patch release.
+- Postgres 18.7, not 19.0. Docker Hub had no 19 patch release on the probe date.
 - ClickHouse 26.8 is the current long-term support line.
 - The Collector is the contrib distribution, because the core one has no `clickhouse` exporter. Tested: `components` lists it.
 - Each upgrade is its own PR.
@@ -45,12 +45,12 @@ The exporter sets `ttl: 840h`, which is 35 days: the 28-day window plus 7 days. 
 - Tested: 840h becomes `TTL toDateTime(Timestamp) + toIntervalDay(35)` on `otel_traces`. `Timestamp` is the span's start time.
 - Read: the table is partitioned by day and sets `ttl_only_drop_parts = 1`, so ClickHouse drops a whole expired part and rewrites none.
 - Tested: a span that started 30 days ago stayed. One that started 40 days ago was accepted and was gone within 8 seconds.
-- Read: the exporter creates the table with `CREATE TABLE IF NOT EXISTS`, so `ttl` applies only when the table is first created. Tested: changing it to 1200h and restarting the Collector left the table at 35 days.
+- Read: the exporter creates the table with `CREATE TABLE IF NOT EXISTS`, so `ttl` applies only when the table is first created. Tested: a recreated Collector with 1200h gave a new table 50 days and left the existing one at 35.
 - An integration test asserts that the TTL on `otel_traces` is longer than the longest `timeWindow` in `slo/`.
 
 ## Rejected
 
-- `kind`: a local cluster needs manifests and an image load for each of the four services, which is the deploy work of a later milestone. Tests would wait on that work and gain nothing from it.
+- `kind`: a local cluster needs manifests for each of the four services, which is the deploy work of a later milestone. Tests would wait on that work and gain nothing from it.
 - `testcontainers-go`: it is a new Go dependency, and it starts containers from test code. Scenarios and a person at a terminal would still need `make up`, so the stack would be defined twice.
 - HyperDX in the local stack: no test needs a UI. Adding one is its own decision.
 - A tag with no digest: a tag can move, as ADR 6 notes for the upstream registry.
@@ -59,11 +59,12 @@ The exporter sets `ttl: 840h`, which is 35 days: the 28-day window plus 7 days. 
 
 - Integration tests and scenarios need Docker with the Compose plugin. Unit tests under `-short` still need neither.
 - There is no new Go dependency.
-- The Collector image has no shell, so Compose cannot run a health check inside it, and `--wait` only sees it start. Tested. `make up` polls the Collector's `health_check` extension from the host until it answers 200. Tested: it does once the pipeline is running.
+- The Collector image has no shell, so Compose cannot run a health check inside it, and `--wait` only sees it start. Tested. `make up` polls the Collector's `health_check` extension from the host until it answers 200. Tested: it answers 200 when the pipeline started, and never answers when it did not.
+- The Collector starts after ClickHouse is healthy, with `depends_on` and `condition: service_healthy`. The exporter creates its tables at startup. Tested: with ClickHouse stopped, the Collector exits with an error.
 - The default NATS image has no shell either. Tested. The Alpine one has `wget`, so its health check reads `/healthz` on the monitoring port. Tested.
 - The Postgres 18 image declares its volume at `/var/lib/postgresql`, so the named volume mounts there. Tested by inspecting the image.
-- Changing retention on a stack that already has data needs `ALTER TABLE ... MODIFY TTL`, or a removed volume.
-- A span is not queryable the moment the Collector accepts it. Tested: it was within 8 seconds. A test polls for its span and does not sleep.
+- Changing retention on a stack that already has data needs `ALTER TABLE ... MODIFY TTL`, or a removed volume. Tested: the `ALTER` moved the table from 35 days to 50.
+- Read: the exporter's sending queue and `async_insert` are on by default, so the Collector can accept a span before ClickHouse stores it. Tested: a span was queryable within 8 seconds. A test polls for its span and does not sleep.
 - The `otel_traces` schema belongs to the exporter, which is beta for traces. Tested: the pinned version stores `SpanAttributes` and `ResourceAttributes` as maps of strings, as ADR 2 and the SLI queries assume. A Collector upgrade can change that, so the SLI query tests run in the upgrade PR.
 - The local stack has no Kubernetes, so the `k8s.*` fields of ADR 2 are absent there. An end-to-end test in the cluster checks them, as ADR 5 says.
-- Dependabot does not watch the Compose file. Until `.github/dependabot.yml` lists it, which is a gate change for the owner, image upgrades are made by hand.
+- `.github/dependabot.yml` covers Go modules and GitHub Actions only, so image upgrades are made by hand. Changing that file is a gate change for the owner.
