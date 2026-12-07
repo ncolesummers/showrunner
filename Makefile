@@ -17,6 +17,9 @@ PLATFORM := $(shell uname -sm)
 ifeq ($(PLATFORM),Linux x86_64)
 WEAVER_TARGET := x86_64-unknown-linux-gnu
 WEAVER_SHA256 := 4d15f5cd47ff667b4a7b373c4c0ecfaeb1e8f4718a41e239ccae6a9833831da2
+else ifeq ($(PLATFORM),Linux aarch64)
+WEAVER_TARGET := aarch64-unknown-linux-gnu
+WEAVER_SHA256 := bbafa201933209a192b19fdeab59593f58d0ee8d618e6ca3dae4132a037f91f6
 else ifeq ($(PLATFORM),Darwin arm64)
 WEAVER_TARGET := aarch64-apple-darwin
 WEAVER_SHA256 := ced60fe9bf254db9105687f43abe6cb6722c9c1dfe0e777f632a69a84a0fda20
@@ -38,7 +41,7 @@ tools: ## Install pinned tools into ./bin
 	GOBIN=$(BIN) go install github.com/vale-cli/vale/v3/cmd/vale@$(VALE_VERSION)
 	@test -n "$(WEAVER_TARGET)" || { echo "weaver: no pinned build for $(PLATFORM)" >&2; exit 1; }
 	curl -sSfL -o $(WEAVER_TARBALL) https://github.com/open-telemetry/weaver/releases/download/$(WEAVER_VERSION)/weaver-$(WEAVER_TARGET).tar.xz
-	echo "$(WEAVER_SHA256)  $(WEAVER_TARBALL)" | shasum -a 256 -c -
+	echo "$(WEAVER_SHA256)  $(WEAVER_TARBALL)" | shasum -a 256 -c - || { rm -f $(WEAVER_TARBALL); exit 1; }
 	tar -xJf $(WEAVER_TARBALL) -C $(BIN) --strip-components=1 weaver-$(WEAVER_TARGET)/weaver
 	rm $(WEAVER_TARBALL)
 
