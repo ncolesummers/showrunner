@@ -1,0 +1,22 @@
+# A fixture for scripts/check-sqlc-drift.sh, in the layout ADR 9 gives a
+# subsystem. The first real sqlc.yaml, at the root, copies the gen block.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: access/migrations
+    queries: access/queries
+    gen:
+      go:
+        package: access
+        out: access
+        sql_package: pgx/v5
+        output_db_file_name: db.sql.go
+        output_models_file_name: models.sql.go
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
