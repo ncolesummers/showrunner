@@ -29,7 +29,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
+.PHONY: help tools hooks fmt fmt-check lint test test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -61,11 +61,10 @@ lint: ## Run linters and the TODO check
 test: ## Unit tests, short mode
 	go test -short ./...
 
-test-race: ## Unit tests with the race detector and coverage
-	go test -race -count=1 -coverpkg=./internal/... -coverprofile=coverage.out ./...
-
-test-integration: ## Integration tests, need the local stack: make up
-	go test -race -count=1 -tags=integration ./...
+# Code that reaches Postgres or NATS is covered only by integration tests, so
+# the coverage profile comes from this run. See ADR 9.
+test-integration: ## Every test, with the race detector and coverage. Needs the local stack: make up
+	go test -race -count=1 -tags=integration -coverpkg=./internal/... -coverprofile=coverage.out ./...
 
 # The local stack. See ADR 7.
 COMPOSE := docker compose --env-file deploy/local/ports.env --file deploy/local/compose.yaml
@@ -89,7 +88,7 @@ down: ## Stop the local stack and keep its data
 wipe: ## Stop the local stack and delete its data
 	$(COMPOSE) down --volumes
 
-cover: test-race ## Enforce the coverage floor
+cover: test-integration ## Enforce the coverage floor. Needs the local stack: make up
 	scripts/check-coverage.sh coverage.out .coverage-floor
 
 vuln: ## Scan for known vulnerabilities
@@ -122,4 +121,4 @@ registry-drift: ## Fail if the generated Go code differs from the registry
 	gofmt -w "$$tmp/wideevent.go" && \
 	diff -u $(WIDEEVENT)/wideevent.go "$$tmp/wideevent.go"
 
-check: fmt-check lint cover docs-lint registry-check registry-drift ## Everything CI runs
+check: fmt-check lint cover docs-lint registry-check registry-drift ## Everything CI runs. Needs the local stack: make up

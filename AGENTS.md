@@ -7,6 +7,7 @@ Rules for any agent working in this repo. Humans follow them too. The automated 
 | Task | Command |
 |---|---|
 | Install tools and hooks | `make tools hooks` |
+| Start the local stack, which `make check` needs | `make up` |
 | Everything CI runs | `make check` |
 | Fast loop | `make test` |
 
