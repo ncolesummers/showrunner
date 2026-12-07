@@ -6,20 +6,19 @@ Status: milestones 0 and 1 are done. The repo has its gates, and the design is w
 
 ## Develop
 
-Needs Go 1.27, Make, and curl.
+Needs Go 1.27, Make, curl, and Docker with the Compose plugin.
 
 ```sh
 make tools hooks   # install pinned linters and git hooks
+make up            # start the local stack and wait until it is ready
 make check         # everything CI runs
 go run ./cmd/gateway
 ```
 
-Integration tests also need Docker with the Compose plugin. They run against the local stack: Postgres, NATS, ClickHouse, and the OpenTelemetry Collector.
+`make check` runs the integration tests, so it needs the local stack: Postgres, NATS, ClickHouse, and the OpenTelemetry Collector. `make test` runs the unit tests alone and needs no stack. The pre-push hook runs the coverage check, so `git push` needs the stack too.
 
 ```sh
-make up                 # start the stack and wait until it is ready
-make test-integration
-make down               # stop it and keep its data; make wipe deletes the data
+make down          # stop the stack and keep its data; make wipe deletes the data
 ```
 
 The host ports are in [deploy/local/ports.env](deploy/local/ports.env). A variable of the same name in the environment overrides one.
