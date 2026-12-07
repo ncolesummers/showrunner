@@ -363,7 +363,7 @@ var Events = map[string]Event{
 		Fields: map[attribute.Key]Field{
 			"auction.id":            {Presence: Conditional, Condition: "If and only if the message decoded."},
 			"bid.audit.attempt":     {Presence: Required},
-			"bid.id":                {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"bid.id":                {Presence: Required},
 			"bid.present":           {Presence: Conditional, Condition: "If and only if the lookup finished."},
 			"error.type":            {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
 			"showrunner.event.name": {Presence: Required},

@@ -56,16 +56,15 @@ spans:
     stability: development
     brief: sponsors checks that one accepted bid is in its table. Feeds the bid durability SLI.
     note: >-
-      bid.audit.attempt is the message's JetStream delivery count, so it is
-      known even when the payload does not decode.
+      bid.audit.attempt is the message's JetStream delivery count, and bid.id
+      is its ce-subject header, so both are known even when the payload does
+      not decode.
     name:
       note: The constant `sponsors.audit_bid`.
     attributes:
       - ref_group: wide_event.contract
       - {ref: bid.audit.attempt, requirement_level: required}
-      - ref: bid.id
-        requirement_level:
-          conditionally_required: If and only if the message decoded.
+      - {ref: bid.id, requirement_level: required}
       - ref: auction.id
         requirement_level:
           conditionally_required: If and only if the message decoded.
