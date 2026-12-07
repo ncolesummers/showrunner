@@ -32,7 +32,7 @@ Every wide event carries these. A middleware in `internal/platform/telemetry` se
 | `outcome` | string | `error` when the service failed: a 5xx, a panic, or a message it could not handle. Otherwise `ok`, including a 4xx, because the client caused it |
 | `error.type` | string | Set only when `outcome` is `error`. A short, stable, `snake_case` class from a list the project owns, such as `timeout` or `panic`, never a Go type name |
 
-On error, the middleware also sets the span status to Error with the error's message as its description. Semantic conventions have no stable message attribute, and the span status is where OpenTelemetry tools look.
+On error, the middleware also records the error as an `exception` span event, whose `exception.message` is stable, and sets the span status to Error. The message goes on the event, not the status description, because HTTP instrumentation resets the status on a 5xx and the description is lost.
 
 ### Standard fields
 
