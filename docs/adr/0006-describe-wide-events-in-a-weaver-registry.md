@@ -24,7 +24,7 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
   - a reference to a field that holds personal data or can hold a token: `client.address`, `network.peer.*`, and `url.query`
   - a field the project defines whose name contains `token`, `secret`, or `password`
 
-  Tested: the missing-dot, suffix, namespace, and personal-data rules each fired exactly once on a registry with one violation of each. The other rules are new since the spike. A secret under an innocent name still depends on review.
+  `telemetry/testdata/violations/` breaks each policy exactly once, and `make registry-check` fails unless every policy fires there once. A secret under an innocent name still depends on review.
 - **Generated Go.** A project template generates a Go package of attribute keys, typed helpers such as `BoxID(v string)`, and a table of each event's required, conditional, and recommended keys. The generated file is committed, so `-short` tests need no Weaver. Tested: the output passes `gofmt` and `go vet`. The condition text cannot be executed, so a test checks each condition, such as `error.type` present exactly when the outcome is `error`, by hand.
 - **Tool.** `make tools` installs Weaver v0.29.0 into `./bin`, pinned by version and SHA-256. CI uses the same pinned version. Each upgrade is its own PR, because v0.29.0 alone had 12 breaking changes.
 
@@ -45,8 +45,8 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
 
 ## Consequences
 
-- The PR that adds the registry also changes the Makefile and CI, which are gate files and need the owner's approval.
-- Each check clones the upstream semantic conventions by the `v1.45.0` tag into `~/.weaver`, so the registry check and the drift check need the network and a writable home directory. Unit tests do not. A tag can move, so the PR that adds the registry pins the dependency to the tag's commit or to a cached copy, whichever Weaver supports, and records which.
+- The registry checks run from the Makefile, a gate file, so changing them needs the owner's approval. CI runs `make tools` and `make check`, so it picks them up unchanged.
+- Each check clones the upstream semantic conventions at the pinned commit into `~/.weaver`, so the registry check and the drift check need the network and a writable home directory. Unit tests do not. A tag can move, so the manifest pins the dependency to the commit the tag pointed to on 2026-12-06, `fb30ca1`. Tested: Weaver accepts a commit in `registry_path`.
 - `definition/2` is labeled alpha. A format change arrives with a Weaver upgrade PR.
 - A rename keeps the old field as deprecated, with `renamed_to`, so `weaver registry diff` reports it as a rename and not as one field removed and another added. Tested.
 - Weaver's `missing_namespace` advice flags fields without a namespace. Every field of ours has one, so the live check should need no filter for it. The spike's live check ran before the fields were renamed domain first, so this is untested.

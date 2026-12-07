@@ -1,0 +1,33 @@
+file_format: definition/2
+
+# One violation of each policy in telemetry/registry/policies, in order.
+# `make registry-check` requires each policy to fire exactly once here.
+attributes:
+  - {key: http.retry_count, type: int, stability: development, brief: Inside an upstream namespace.}
+  - {key: score, type: int, stability: development, brief: No namespace.}
+  - {key: box.itemCount, type: int, stability: development, brief: Not snake_case.}
+  - {key: box.wait_ms, type: string, stability: development, brief: A duration that is not int.}
+  - {key: box.opened_at, type: int, stability: development, brief: A timestamp that is not a string.}
+  - {key: box.owner_id, type: int, stability: development, brief: An identifier that is not a string.}
+  - {key: box.session_token, type: string, stability: development, brief: A secret.}
+
+spans:
+  - type: box.open
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: Lists every field above, plus two bad references.
+    name:
+      note: Fixture.
+    attributes:
+      - {ref: http.retry_count, requirement_level: required}
+      - {ref: score, requirement_level: required}
+      - {ref: box.itemCount, requirement_level: required}
+      - {ref: box.wait_ms, requirement_level: required}
+      - {ref: box.opened_at, requirement_level: required}
+      - {ref: box.owner_id, requirement_level: required}
+      - {ref: box.session_token, requirement_level: required}
+      - {ref: url.query, requirement_level: recommended}
+      - {ref: url.scheme, requirement_level: opt_in}
+    entity_associations:
+      - service
