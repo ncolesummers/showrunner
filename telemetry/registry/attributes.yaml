@@ -88,6 +88,40 @@ attributes:
     stability: development
     brief: Dungeon floor number.
     examples: [3]
+  - key: achievement.id
+    type: string
+    stability: development
+    brief: Identifier of the achievement, the same for every crawler who earns it.
+    examples: ["clear_first_floor"]
+  - key: achievement.trigger.type
+    type: string
+    stability: development
+    brief: The ce-type of the fact achievements evaluated.
+    examples: ["crawlers.floor_cleared"]
+  - key: achievement.match.count
+    type: int
+    stability: development
+    brief: Number of achievements one qualifying fact matched.
+    examples: [1]
+  - key: achievement.qualified_at
+    type: string
+    stability: development
+    brief: The ce-time of the qualifying fact, RFC 3339 in UTC with milliseconds.
+    examples: ["2026-12-06T17:00:00.000Z"]
+  - key: achievement.award.latency_ms
+    type: int
+    stability: development
+    brief: Time from the qualifying fact until the award is recorded, in milliseconds.
+    examples: [40]
+  - key: achievement.award.attempt
+    type: int
+    stability: development
+    brief: Award attempt number, starting at 1.
+    examples: [1]
+  - key: achievement.award.duplicate
+    type: boolean
+    stability: development
+    brief: Whether the crawler already had this achievement when the award was looked up.
 
 attribute_groups:
   - id: wide_event.contract

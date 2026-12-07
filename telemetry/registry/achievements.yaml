@@ -1,0 +1,58 @@
+file_format: definition/2
+
+# Wide events owned by achievements. Journey: docs/journeys/earn-achievement.md.
+# Presence follows the rule at the top of loot.yaml.
+spans:
+  - type: achievements.evaluate_progress
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: achievements consumes a qualifying fact and publishes one award message per matched achievement.
+    name:
+      note: The constant `achievements.evaluate_progress`.
+    attributes:
+      - ref_group: wide_event.contract
+      - ref: crawler.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: achievement.trigger.type
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: achievement.match.count
+        requirement_level:
+          conditionally_required: If and only if the rules were evaluated.
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: achievements.award_achievement
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: achievements records one award. Feeds the achievement latency SLI.
+    note: >-
+      achievement.award.attempt is the message's JetStream delivery count, so
+      it is known even when the payload does not decode.
+    name:
+      note: The constant `achievements.award_achievement`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: achievement.award.attempt, requirement_level: required}
+      - ref: crawler.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: achievement.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: achievement.qualified_at
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: achievement.award.duplicate
+        requirement_level:
+          conditionally_required: If and only if achievements looked up the pair.
+      - ref: achievement.award.latency_ms
+        requirement_level:
+          conditionally_required: If and only if this attempt recorded the award.
+      - {ref: floor.number, requirement_level: recommended}
+    entity_associations:
+      - service
