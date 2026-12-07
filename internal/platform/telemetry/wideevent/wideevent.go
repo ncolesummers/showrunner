@@ -28,6 +28,39 @@ const AchievementQualifiedAtKey = attribute.Key("achievement.qualified_at")
 // AchievementTriggerTypeKey is "achievement.trigger.type": The ce-type of the fact achievements evaluated.
 const AchievementTriggerTypeKey = attribute.Key("achievement.trigger.type")
 
+// AuctionBidCountKey is "auction.bid.count": Number of accepted bids replayed when the auction closed.
+const AuctionBidCountKey = attribute.Key("auction.bid.count")
+
+// AuctionCloseLagMsKey is "auction.close.lag_ms": How late the close started after the auction's closing time, in milliseconds.
+const AuctionCloseLagMsKey = attribute.Key("auction.close.lag_ms")
+
+// AuctionIDKey is "auction.id": Identifier of the auction to back one crawler.
+const AuctionIDKey = attribute.Key("auction.id")
+
+// BidAmountKey is "bid.amount": Amount of the bid, in credits.
+const BidAmountKey = attribute.Key("bid.amount")
+
+// BidAuditAttemptKey is "bid.audit.attempt": Audit attempt number, starting at 1.
+const BidAuditAttemptKey = attribute.Key("bid.audit.attempt")
+
+// BidIDKey is "bid.id": Identifier of an accepted bid.
+const BidIDKey = attribute.Key("bid.id")
+
+// BidPresentKey is "bid.present": Whether the accepted bid is in the bids table with its accepted amount.
+const BidPresentKey = attribute.Key("bid.present")
+
+// BidResultKey is "bid.result": How sponsors decided the bid.
+const BidResultKey = attribute.Key("bid.result")
+
+// BidResultAccepted is bid.result = "accepted".
+var BidResultAccepted = BidResultKey.String("accepted")
+
+// BidResultTooLow is bid.result = "too_low".
+var BidResultTooLow = BidResultKey.String("too_low")
+
+// BidResultAuctionClosed is bid.result = "auction_closed".
+var BidResultAuctionClosed = BidResultKey.String("auction_closed")
+
 // BoxCountKey is "box.count": Number of queued boxes released for one safe-room entry.
 const BoxCountKey = attribute.Key("box.count")
 
@@ -94,6 +127,9 @@ var ShowrunnerOutcomeError = ShowrunnerOutcomeKey.String("error")
 // ShowrunnerSubsystemKey is "showrunner.subsystem": Subsystem that owns the unit of work.
 const ShowrunnerSubsystemKey = attribute.Key("showrunner.subsystem")
 
+// SponsorIDKey is "sponsor.id": Identifier of the sponsor.
+const SponsorIDKey = attribute.Key("sponsor.id")
+
 // Defined is every key the project defines. Every other key in Events comes
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
@@ -104,6 +140,14 @@ var Defined = map[attribute.Key]bool{
 	AchievementMatchCountKey:     true,
 	AchievementQualifiedAtKey:    true,
 	AchievementTriggerTypeKey:    true,
+	AuctionBidCountKey:           true,
+	AuctionCloseLagMsKey:         true,
+	AuctionIDKey:                 true,
+	BidAmountKey:                 true,
+	BidAuditAttemptKey:           true,
+	BidIDKey:                     true,
+	BidPresentKey:                true,
+	BidResultKey:                 true,
 	BoxCountKey:                  true,
 	BoxIDKey:                     true,
 	BoxItemCountKey:              true,
@@ -120,6 +164,7 @@ var Defined = map[attribute.Key]bool{
 	ShowrunnerEventNameKey:       true,
 	ShowrunnerOutcomeKey:         true,
 	ShowrunnerSubsystemKey:       true,
+	SponsorIDKey:                 true,
 }
 
 // Presence is one of ADR 2's three presence levels.
@@ -311,6 +356,57 @@ var Events = map[string]Event{
 			"showrunner.event.name":      {Presence: Required},
 			"showrunner.outcome":         {Presence: Required},
 			"showrunner.subsystem":       {Presence: Required},
+		},
+	},
+	"sponsors.audit_bid": {
+		Kind: "consumer",
+		Fields: map[attribute.Key]Field{
+			"auction.id":            {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"bid.audit.attempt":     {Presence: Required},
+			"bid.id":                {Presence: Required},
+			"bid.present":           {Presence: Conditional, Condition: "If and only if the lookup finished."},
+			"error.type":            {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"showrunner.event.name": {Presence: Required},
+			"showrunner.outcome":    {Presence: Required},
+			"showrunner.subsystem":  {Presence: Required},
+		},
+	},
+	"sponsors.close_auction": {
+		Kind: "internal",
+		Fields: map[attribute.Key]Field{
+			"auction.bid.count":     {Presence: Conditional, Condition: "If and only if the accepted bids were replayed."},
+			"auction.close.lag_ms":  {Presence: Recommended},
+			"auction.id":            {Presence: Required},
+			"crawler.id":            {Presence: Recommended},
+			"error.type":            {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"showrunner.event.name": {Presence: Required},
+			"showrunner.outcome":    {Presence: Required},
+			"showrunner.subsystem":  {Presence: Required},
+		},
+	},
+	"sponsors.place_bid": {
+		Kind: "server",
+		Fields: map[attribute.Key]Field{
+			"auction.id":                {Presence: Required},
+			"bid.amount":                {Presence: Conditional, Condition: "If and only if the body decoded."},
+			"bid.id":                    {Presence: Conditional, Condition: "If and only if the bid was accepted."},
+			"bid.result":                {Presence: Conditional, Condition: "If and only if sponsors decided the bid."},
+			"crawler.id":                {Presence: Recommended},
+			"error.type":                {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"http.request.body.size":    {Presence: Recommended},
+			"http.request.method":       {Presence: Required},
+			"http.response.body.size":   {Presence: Recommended},
+			"http.response.status_code": {Presence: Required},
+			"http.route":                {Presence: Conditional, Condition: "If and only if a route matched."},
+			"network.protocol.version":  {Presence: Recommended},
+			"server.address":            {Presence: Recommended},
+			"showrunner.event.name":     {Presence: Required},
+			"showrunner.outcome":        {Presence: Required},
+			"showrunner.subsystem":      {Presence: Required},
+			"sponsor.id":                {Presence: Conditional, Condition: "If and only if the request was authenticated."},
+			"url.path":                  {Presence: Required},
+			"url.scheme":                {Presence: Required},
+			"user_agent.original":       {Presence: Recommended},
 		},
 	},
 }

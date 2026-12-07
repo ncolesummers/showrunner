@@ -122,6 +122,53 @@ attributes:
     type: boolean
     stability: development
     brief: Whether the crawler already had this achievement when the award was looked up.
+  - key: sponsor.id
+    type: string
+    stability: development
+    brief: Identifier of the sponsor.
+    examples: ["sp_01J9"]
+  - key: auction.id
+    type: string
+    stability: development
+    brief: Identifier of the auction to back one crawler.
+    examples: ["au_01J9"]
+  - key: auction.bid.count
+    type: int
+    stability: development
+    brief: Number of accepted bids replayed when the auction closed.
+    examples: [12]
+  - key: auction.close.lag_ms
+    type: int
+    stability: development
+    brief: How late the close started after the auction's closing time, in milliseconds.
+    examples: [250]
+  - key: bid.id
+    type: string
+    stability: development
+    brief: Identifier of an accepted bid.
+    examples: ["bd_01J9"]
+  - key: bid.amount
+    type: int
+    stability: development
+    brief: Amount of the bid, in credits.
+    examples: [500]
+  - key: bid.result
+    type:
+      members:
+        - {id: accepted, value: "accepted", stability: development}
+        - {id: too_low, value: "too_low", stability: development}
+        - {id: auction_closed, value: "auction_closed", stability: development}
+    stability: development
+    brief: How sponsors decided the bid.
+  - key: bid.present
+    type: boolean
+    stability: development
+    brief: Whether the accepted bid is in the bids table with its accepted amount.
+  - key: bid.audit.attempt
+    type: int
+    stability: development
+    brief: Audit attempt number, starting at 1.
+    examples: [1]
 
 attribute_groups:
   - id: wide_event.contract
