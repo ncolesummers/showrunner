@@ -1,0 +1,39 @@
+file_format: definition/2
+
+# Wide events owned by identity. Journey: docs/journeys/sign-in-with-passkey.md.
+# Presence follows the rule at the top of loot.yaml.
+spans:
+  - type: identity.begin_sign_in
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: The browser asks identity for a passkey challenge.
+    name:
+      templates: ["{http.request.method} {http.route}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+      - ref: passkey.challenge.id
+        requirement_level:
+          conditionally_required: If and only if a challenge was issued.
+    entity_associations:
+      - service
+
+  - type: identity.finish_sign_in
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: The browser posts a signed challenge, and identity starts a session. Feeds the sign-in success SLI.
+    name:
+      templates: ["{http.request.method} {http.route}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+      - ref: passkey.challenge.id
+        requirement_level:
+          conditionally_required: If and only if the body decoded.
+      - ref: passkey.sign_in.result
+        requirement_level:
+          conditionally_required: If and only if identity's handler returned a response.
+    entity_associations:
+      - service
