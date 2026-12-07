@@ -24,16 +24,21 @@ error() {
 }
 
 # Size. Tests, generated code, and lockfiles do not count. A Go file is
-# generated when its first line is Go's "Code generated ... DO NOT EDIT." header.
+# generated when a line before its package clause is Go's
+# "// Code generated ... DO NOT EDIT." comment, in the head commit or, for a
+# deleted file, the base. Renames count as a delete and an add.
 export EXCLUDED='(^|/)(go\.sum|package-lock\.json|pnpm-lock\.yaml)$|_test\.go$|\.sql\.go$|_gen\.go$|\.pb\.go$|(^|/)testdata/|\.test\.tsx?$|\.snap$'
+header() { git show "$1" 2>/dev/null | sed '/^package /q' || true; }
 generated=""
 while IFS= read -r f; do
-	if git show "${HEAD_SHA}:${f}" 2>/dev/null | head -n 1 | grep -qE '^// Code generated .* DO NOT EDIT\.$'; then
+	head_of="$(header "${HEAD_SHA}:${f}")"
+	[ -n "$head_of" ] || head_of="$(header "${BASE_SHA}:${f}")"
+	if grep -qE '^// Code generated .* DO NOT EDIT\.$' <<<"$head_of"; then
 		generated+="${f}"$'\n'
 	fi
-done < <(git diff --name-only --diff-filter=d "$range" -- '*.go')
+done < <(git diff --name-only --no-renames "$range" -- '*.go')
 export GENERATED="$generated"
-lines="$(git diff --numstat "$range" |
+lines="$(git diff --numstat --no-renames "$range" |
 	awk -F'\t' 'BEGIN { split(ENVIRON["GENERATED"], g, "\n"); for (i in g) gen[g[i]] = 1 }
 		$3 !~ ENVIRON["EXCLUDED"] && !($3 in gen) && $1 != "-" { n += $1 + $2 } END { print n + 0 }')"
 
