@@ -70,10 +70,17 @@ func checkFiles(files fs.FS) (int, error) {
 func checkBody(body string) error {
 	var up, down bool
 	for line := range strings.Lines(body) {
-		switch strings.TrimSpace(line) {
-		case "-- +goose Up":
+		// goose reads an annotation in any case and with any spacing, such
+		// as "--+goose down", so this reads it the same way.
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "--") || !strings.Contains(line, "+goose") {
+			continue
+		}
+		line = strings.Replace(strings.ReplaceAll(line, "--", ""), "+goose", "", 1)
+		switch strings.ToLower(strings.TrimSpace(line)) {
+		case "up":
 			up = true
-		case "-- +goose Down":
+		case "down":
 			down = true
 		}
 	}
@@ -155,8 +162,14 @@ func createSchema(ctx context.Context, db *sql.DB, schema string) error {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "showrunner.schema."+schema)
+	// IF NOT EXISTS is not enough: Postgres checks the right to create a
+	// schema before it looks for one, and a subsystem's role may lack it.
+	var exists bool
 	if err == nil {
-		_, err = tx.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{schema}.Sanitize())
+		err = tx.QueryRowContext(ctx, "SELECT to_regnamespace($1) IS NOT NULL", pgx.Identifier{schema}.Sanitize()).Scan(&exists)
+	}
+	if err == nil && !exists {
+		_, err = tx.ExecContext(ctx, "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize())
 	}
 	if err != nil {
 		return errors.Join(err, tx.Rollback())

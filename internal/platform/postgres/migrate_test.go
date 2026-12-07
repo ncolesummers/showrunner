@@ -69,6 +69,17 @@ func TestCheckFiles(t *testing.T) {
 			wantErr: "0001_boxes.sql: want a -- +goose Up line before the SQL",
 		},
 		{
+			// goose reads an annotation in any case and with any spacing.
+			name:  "an up line as goose also reads it",
+			files: fstest.MapFS{"0001_boxes.sql": file("--+goose up\na")},
+			want:  1,
+		},
+		{
+			name:    "a down section in lower case",
+			files:   fstest.MapFS{"0001_boxes.sql": file(up + "a\n--  +goose down\nb")},
+			wantErr: "0001_boxes.sql: migrations only go forward",
+		},
+		{
 			name:    "a down section",
 			files:   fstest.MapFS{"0001_boxes.sql": file(up + "a\n-- +goose Down\nb")},
 			wantErr: "0001_boxes.sql: migrations only go forward",
