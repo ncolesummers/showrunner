@@ -14,7 +14,7 @@ package wideevent
 import "go.opentelemetry.io/otel/attribute"
 {% for attr in ctx.registry.attributes | sort(attribute="key") %}
 {%- set name = go_name(attr.key) %}
-// {{ name }}Key is "{{ attr.key }}": {{ attr.brief | trim }}
+// {{ name }}Key is "{{ attr.key }}": {{ attr.brief | trim | replace("\n", " ") }}
 const {{ name }}Key = attribute.Key("{{ attr.key }}")
 {%- if attr.type.members is defined %}
 {% for m in attr.type.members %}
@@ -65,7 +65,7 @@ var Events = map[string]Event{
 {%- if a.requirement_level == "required" %}
 			"{{ a.key }}": {Presence: Required},
 {%- elif a.requirement_level.conditionally_required is defined %}
-			"{{ a.key }}": {Presence: Conditional, Condition: "{{ a.requirement_level.conditionally_required | trim }}"},
+			"{{ a.key }}": {Presence: Conditional, Condition: {{ a.requirement_level.conditionally_required | trim | tojson }}},
 {%- else %}
 			"{{ a.key }}": {Presence: Recommended},
 {%- endif %}
