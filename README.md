@@ -20,7 +20,7 @@ go run ./cmd/gateway
 
 - Rules for contributors, agents, and the automated reviewer: [AGENTS.md](AGENTS.md)
 - Decisions: [docs/adr/](docs/adr/)
-- User journeys, each with its wide events and SLI: [docs/journeys/](docs/journeys/)
+- User journeys, with their wide events and SLIs: [docs/journeys/](docs/journeys/)
 - Wide event registry, checked by Weaver: [telemetry/registry/](telemetry/registry/)
 - SLOs, as OpenSLO files: [slo/](slo/)
 
