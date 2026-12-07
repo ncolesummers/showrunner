@@ -1,0 +1,76 @@
+file_format: definition/2
+
+# Wide events owned by sponsors. Journey: docs/journeys/place-sponsor-bid.md.
+# Presence follows the rule at the top of loot.yaml.
+spans:
+  - type: sponsors.place_bid
+    kind: server
+    requirement_level: recommended
+    stability: development
+    brief: A sponsor bids on an auction over HTTP.
+    note: The route carries auction.id as a path parameter.
+    name:
+      templates: ["{http.request.method} {http.route}"]
+    attributes:
+      - ref_group: wide_event.contract
+      - ref_group: wide_event.http
+      - {ref: auction.id, requirement_level: required}
+      - ref: sponsor.id
+        requirement_level:
+          conditionally_required: If and only if the request was authenticated.
+      - ref: bid.amount
+        requirement_level:
+          conditionally_required: If and only if the body decoded.
+      - ref: bid.result
+        requirement_level:
+          conditionally_required: If and only if sponsors decided the bid.
+      - ref: bid.id
+        requirement_level:
+          conditionally_required: If and only if the bid was accepted.
+      - {ref: crawler.id, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: sponsors.close_auction
+    kind: internal
+    requirement_level: recommended
+    stability: development
+    brief: A scheduled run closes one auction and publishes an audit message per accepted bid.
+    note: auction.id is the job's argument.
+    name:
+      note: The constant `sponsors.close_auction`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: auction.id, requirement_level: required}
+      - ref: auction.bid.count
+        requirement_level:
+          conditionally_required: If and only if the accepted bids were replayed.
+      - {ref: auction.close.lag_ms, requirement_level: recommended}
+      - {ref: crawler.id, requirement_level: recommended}
+    entity_associations:
+      - service
+
+  - type: sponsors.audit_bid
+    kind: consumer
+    requirement_level: recommended
+    stability: development
+    brief: sponsors checks that one accepted bid is in its table. Feeds the bid durability SLI.
+    note: >-
+      bid.audit.attempt is the message's JetStream delivery count, so it is
+      known even when the payload does not decode.
+    name:
+      note: The constant `sponsors.audit_bid`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: bid.audit.attempt, requirement_level: required}
+      - ref: bid.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: auction.id
+        requirement_level:
+          conditionally_required: If and only if the message decoded.
+      - ref: bid.present
+        requirement_level:
+          conditionally_required: If and only if the lookup finished.
+    entity_associations:
+      - service
