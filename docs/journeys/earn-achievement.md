@@ -7,7 +7,7 @@ A crawler does something an achievement rewards, such as clearing a floor. The f
 ## Steps
 
 1. `achievements` consumes the qualifying fact and loads the achievements the crawler already has. Its engine, with the rules compiled in, takes the fact and that list and returns the achievements newly earned. `achievements` publishes one award message per new achievement on its own JetStream subject. Each award message is a unit of work of its own, so a fact that earns two achievements emits two award events.
-2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once. Two facts handled at the same moment can both earn the same achievement, so the second award finds the pair already recorded. It records nothing, and its event says it was a duplicate.
+2. `achievements` records the award and publishes `achievements.achievement_awarded`. A crawler earns each achievement once. Two facts handled at the same moment can both earn the same achievement, so the second award finds the pair already recorded. It records nothing, and its event says it was a duplicate. A duplicate still publishes the recorded fact again, with the ID stored with the award, so a publish that failed after the record is retried and JetStream drops the copies.
 3. `loot` consumes the award and queues a box with `box.source` of `achievement`. From here the journey continues as [open a loot box](open-loot-box.md).
 
 ## Wide events
@@ -28,15 +28,17 @@ Fields in bold feed the achievement latency SLI.
 
 ## SLI and target
 
-- **Valid event:** one per `crawler.id` and `achievement.id`, across `achievements.award_achievement` events that are not duplicates. Attempts for the same pair count once. A duplicate is left out, so a pair earned long ago does not come back into the window.
-- **Good event:** the pair has an attempt with `showrunner.outcome` of `ok` and `achievement.award.latency_ms` from 0 to 2000.
+- **Valid event:** one per `crawler.id` and `achievement.id`, across `achievements.award_achievement` events with `achievement.award.duplicate` of `false`: the attempt looked the pair up and found it not yet recorded. Attempts for the same pair count once. An attempt that failed before the lookup has no `achievement.award.duplicate` and is left out, like a duplicate, so a pair earned long ago cannot come back into the window.
+- **Good event:** the pair has such an attempt with `achievement.award.latency_ms` from 0 to 2000. The field is set only when the attempt recorded the award, so the outcome is not part of the test: an attempt that records in time and then fails to publish is still good.
 - **Target:** 99.5% over a rolling 28 days. Placeholder until there is data.
 
 The latency starts at the qualifying fact, so a failed evaluation that JetStream redelivers shows up as a late, bad award. An evaluation that never succeeds publishes no award message, and a rule that should match but does not emits nothing either, so the SLI cannot see them. Nor can it count an award message that does not decode: that event has no `crawler.id` or `achievement.id`, however often JetStream redelivers it. Errors on `achievements.evaluate_progress` and undecodable awards need an alert of their own (#76).
 
 The latency subtracts a time stamped by another host, so clock skew lands in it, as in the loot journey. Both hosts sync with NTP. A negative latency counts as bad and means the skew needs investigating.
 
-The SLI ends when the award is recorded. Delay after that, until the crawler can open the box, belongs to loot delivery.
+The SLI ends when the award is recorded. Delay after that, until the crawler can open the box, belongs to loot delivery, which starts when `loot` queues the box. A publish that fails after the record delays the box in between, where neither SLI sees it. The errors alert covers it (#76).
+
+A new pair whose attempts all fail before the lookup is not counted until one gets through, and then it counts as late.
 
 ## Scenario
 

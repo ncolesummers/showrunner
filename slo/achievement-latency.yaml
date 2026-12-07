@@ -7,14 +7,15 @@ metadata:
 spec:
   description: >-
     Achievements are awarded within 2 s of the qualifying fact. One valid
-    event per crawler and achievement, so retries count once. A duplicate
-    award is left out, so a pair earned long ago does not come back into the
-    window. The ClickHouse exporter stores a bool as the string true, and a
-    field that is not set reads as empty, so an attempt that failed before
-    the lookup stays valid. A negative latency means clock skew and counts as
-    bad. Target is a placeholder until there is data. Each query covers the
-    whole 28-day window itself, so every sample is the window's ratio, not a
-    counter.
+    event per crawler and achievement, so retries count once. A pair is valid
+    when an attempt looked it up and found it not yet recorded. Duplicates
+    and attempts that failed before the lookup are left out, so a pair
+    earned long ago cannot come back into the window. The ClickHouse exporter
+    stores a bool as the string false or true. The latency is set only when
+    the attempt recorded the award, so good does not test the outcome. A
+    negative latency means clock skew and counts as bad. Target is a
+    placeholder until there is data. Each query covers the whole 28-day
+    window itself, so every sample is the window's ratio, not a counter.
   service: achievements
   indicator:
     metadata:
@@ -33,8 +34,7 @@ spec:
                 AND SpanAttributes['showrunner.event.name'] = 'achievements.award_achievement'
                 AND SpanAttributes['crawler.id'] != ''
                 AND SpanAttributes['achievement.id'] != ''
-                AND SpanAttributes['achievement.award.duplicate'] != 'true'
-                AND SpanAttributes['showrunner.outcome'] = 'ok'
+                AND SpanAttributes['achievement.award.duplicate'] = 'false'
                 AND toInt64OrNull(SpanAttributes['achievement.award.latency_ms']) BETWEEN 0 AND 2000
         total:
           metricSource:
@@ -47,7 +47,7 @@ spec:
                 AND SpanAttributes['showrunner.event.name'] = 'achievements.award_achievement'
                 AND SpanAttributes['crawler.id'] != ''
                 AND SpanAttributes['achievement.id'] != ''
-                AND SpanAttributes['achievement.award.duplicate'] != 'true'
+                AND SpanAttributes['achievement.award.duplicate'] = 'false'
   timeWindow:
     - duration: 28d
       isRolling: true
