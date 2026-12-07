@@ -72,7 +72,7 @@ web/                       React app, embedded in the gateway binary
 - Aim for under 200 changed lines, not counting tests and generated code.
 - Refactors, renames, and generated code get their own PR. Tests ship with the code they cover.
 - Every PR leaves `main` green and deployable.
-- The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label only when a change adds a decision that no review, test, or probe has seen. In that pass, fix the important findings, file nits as `debt` issues or drop them, then merge.
+- The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label only when a change adds a decision that no review, test, or probe has seen. In that pass, fix the important findings, file nits as `debt` issues or drop them, then merge. A PR that touches a gate file waits for the owner instead.
 - After a workflow change merges, rebase open stacks onto `main` (`gh stack rebase`), then add the `re-review` label to each PR whose review was skipped. The reviewer skips a PR whose workflow file differs from `main`, and still reports success.
 
 ## Writing
