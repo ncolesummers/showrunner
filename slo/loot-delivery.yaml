@@ -1,0 +1,44 @@
+apiVersion: openslo/v1
+kind: SLO
+metadata:
+  name: loot-delivery
+  annotations:
+    journey: docs/journeys/open-loot-box.md
+spec:
+  description: >-
+    Earned boxes are openable within 5 s of the trigger: entering a safe
+    room, or earning the box during a visit. One valid event per box per
+    visit, so retries count once. Target is a placeholder until there is data.
+  service: loot
+  indicator:
+    metadata:
+      name: loot-delivery-ratio
+    spec:
+      ratioMetric:
+        counter: true
+        good:
+          metricSource:
+            type: clickhouse
+            spec:
+              query: >-
+                SELECT uniqExact(SpanAttributes['box.id'], SpanAttributes['safe_room.visit.id'])
+                FROM otel_traces
+                WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box'
+                AND SpanAttributes['box.id'] != ''
+                AND SpanAttributes['showrunner.outcome'] = 'ok'
+                AND toInt64OrNull(SpanAttributes['box.release.latency_ms']) <= 5000
+        total:
+          metricSource:
+            type: clickhouse
+            spec:
+              query: >-
+                SELECT uniqExact(SpanAttributes['box.id'], SpanAttributes['safe_room.visit.id'])
+                FROM otel_traces
+                WHERE SpanAttributes['showrunner.event.name'] = 'loot.release_box'
+                AND SpanAttributes['box.id'] != ''
+  timeWindow:
+    - duration: 28d
+      isRolling: true
+  budgetingMethod: Occurrences
+  objectives:
+    - target: 0.99
