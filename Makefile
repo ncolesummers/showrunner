@@ -9,6 +9,7 @@ GOLANGCI_VERSION := v2.15.0
 LEFTHOOK_VERSION := v2.2.4
 VALE_VERSION := v3.29.0
 GOVULNCHECK_VERSION := v1.10.0
+SQLC_VERSION := v1.31.1
 
 # Weaver ships prebuilt binaries only. Each build is pinned by the SHA-256
 # that its GitHub release publishes. See ADR 6.
@@ -29,7 +30,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
+.PHONY: help tools hooks fmt fmt-check lint test test-integration cover vuln docs-lint registry-check registry-gen registry-drift sqlc-gen sqlc-drift check up down wipe
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -39,6 +40,7 @@ tools: ## Install pinned tools into ./bin
 	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_VERSION)/install.sh | sh -s -- -b $(BIN) $(GOLANGCI_VERSION)
 	GOBIN=$(BIN) go install github.com/evilmartians/lefthook/v2@$(LEFTHOOK_VERSION)
 	GOBIN=$(BIN) go install github.com/vale-cli/vale/v3/cmd/vale@$(VALE_VERSION)
+	CGO_ENABLED=0 GOBIN=$(BIN) go install github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION)
 	@test -n "$(WEAVER_TARGET)" || { echo "weaver: no pinned build for $(PLATFORM)" >&2; exit 1; }
 	curl -sSfL -o $(WEAVER_TARBALL) https://github.com/open-telemetry/weaver/releases/download/$(WEAVER_VERSION)/weaver-$(WEAVER_TARGET).tar.xz
 	echo "$(WEAVER_SHA256)  $(WEAVER_TARBALL)" | shasum -a 256 -c - || { rm -f $(WEAVER_TARBALL); exit 1; }
@@ -121,4 +123,16 @@ registry-drift: ## Fail if the generated Go code differs from the registry
 	gofmt -w "$$tmp/wideevent.go" && \
 	diff -u $(WIDEEVENT)/wideevent.go "$$tmp/wideevent.go"
 
-check: fmt-check lint cover docs-lint registry-check registry-drift ## Everything CI runs. Needs the local stack: make up
+SQLC_DRIFT := internal/platform/postgres/testdata/drift
+
+sqlc-gen: ## Regenerate query code from SQL
+	sqlc generate
+
+# The last two steps prove the check still fires: one fixture is in step with
+# its SQL, and the other drifts once in each way the script reports.
+sqlc-drift: ## Fail if generated query code differs from its SQL
+	scripts/check-sqlc-drift.sh .
+	scripts/check-sqlc-drift.sh $(SQLC_DRIFT)/clean
+	diff $(SQLC_DRIFT)/drifted/want.txt <(scripts/check-sqlc-drift.sh $(SQLC_DRIFT)/drifted 2>/dev/null || true)
+
+check: fmt-check lint cover docs-lint registry-check registry-drift sqlc-drift ## Everything CI runs. Needs the local stack: make up
