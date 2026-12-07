@@ -7,6 +7,24 @@ package wideevent
 
 import "go.opentelemetry.io/otel/attribute"
 
+// AchievementAwardAttemptKey is "achievement.award.attempt": Award attempt number, starting at 1.
+const AchievementAwardAttemptKey = attribute.Key("achievement.award.attempt")
+
+// AchievementAwardLatencyMsKey is "achievement.award.latency_ms": Time from the qualifying fact until the award is recorded, in milliseconds.
+const AchievementAwardLatencyMsKey = attribute.Key("achievement.award.latency_ms")
+
+// AchievementIDKey is "achievement.id": Identifier of the achievement, the same for every crawler who earns it.
+const AchievementIDKey = attribute.Key("achievement.id")
+
+// AchievementMatchCountKey is "achievement.match.count": Number of achievements one qualifying fact matched.
+const AchievementMatchCountKey = attribute.Key("achievement.match.count")
+
+// AchievementQualifiedAtKey is "achievement.qualified_at": The ce-time of the qualifying fact, RFC 3339 in UTC with milliseconds.
+const AchievementQualifiedAtKey = attribute.Key("achievement.qualified_at")
+
+// AchievementTriggerTypeKey is "achievement.trigger.type": The ce-type of the fact achievements evaluated.
+const AchievementTriggerTypeKey = attribute.Key("achievement.trigger.type")
+
 // BoxCountKey is "box.count": Number of queued boxes released for one safe-room entry.
 const BoxCountKey = attribute.Key("box.count")
 
@@ -76,22 +94,28 @@ const ShowrunnerSubsystemKey = attribute.Key("showrunner.subsystem")
 // Defined is every key the project defines. Every other key in Events comes
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
-	BoxCountKey:               true,
-	BoxIDKey:                  true,
-	BoxItemCountKey:           true,
-	BoxReleaseAttemptKey:      true,
-	BoxReleaseLatencyMsKey:    true,
-	BoxReleaseTriggerKey:      true,
-	BoxSourceKey:              true,
-	BoxTierKey:                true,
-	CrawlerIDKey:              true,
-	FloorNumberKey:            true,
-	SafeRoomIDKey:             true,
-	SafeRoomVisitEnteredAtKey: true,
-	SafeRoomVisitIDKey:        true,
-	ShowrunnerEventNameKey:    true,
-	ShowrunnerOutcomeKey:      true,
-	ShowrunnerSubsystemKey:    true,
+	AchievementAwardAttemptKey:   true,
+	AchievementAwardLatencyMsKey: true,
+	AchievementIDKey:             true,
+	AchievementMatchCountKey:     true,
+	AchievementQualifiedAtKey:    true,
+	AchievementTriggerTypeKey:    true,
+	BoxCountKey:                  true,
+	BoxIDKey:                     true,
+	BoxItemCountKey:              true,
+	BoxReleaseAttemptKey:         true,
+	BoxReleaseLatencyMsKey:       true,
+	BoxReleaseTriggerKey:         true,
+	BoxSourceKey:                 true,
+	BoxTierKey:                   true,
+	CrawlerIDKey:                 true,
+	FloorNumberKey:               true,
+	SafeRoomIDKey:                true,
+	SafeRoomVisitEnteredAtKey:    true,
+	SafeRoomVisitIDKey:           true,
+	ShowrunnerEventNameKey:       true,
+	ShowrunnerOutcomeKey:         true,
+	ShowrunnerSubsystemKey:       true,
 }
 
 // Presence is one of ADR 2's three presence levels.
@@ -120,6 +144,34 @@ type Event struct {
 
 // Events maps each wide event's name to its definition.
 var Events = map[string]Event{
+	"achievements.award_achievement": {
+		Kind: "consumer",
+		Fields: map[attribute.Key]Field{
+			"achievement.award.attempt":    {Presence: Required},
+			"achievement.award.latency_ms": {Presence: Conditional, Condition: "If and only if the award is recorded when the attempt ends."},
+			"achievement.id":               {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"achievement.qualified_at":     {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"crawler.id":                   {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"error.type":                   {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"floor.number":                 {Presence: Recommended},
+			"showrunner.event.name":        {Presence: Required},
+			"showrunner.outcome":           {Presence: Required},
+			"showrunner.subsystem":         {Presence: Required},
+		},
+	},
+	"achievements.evaluate_progress": {
+		Kind: "consumer",
+		Fields: map[attribute.Key]Field{
+			"achievement.match.count":  {Presence: Conditional, Condition: "If and only if the rules were evaluated."},
+			"achievement.trigger.type": {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"crawler.id":               {Presence: Conditional, Condition: "If and only if the message decoded."},
+			"error.type":               {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
+			"floor.number":             {Presence: Recommended},
+			"showrunner.event.name":    {Presence: Required},
+			"showrunner.outcome":       {Presence: Required},
+			"showrunner.subsystem":     {Presence: Required},
+		},
+	},
 	"crawlers.enter_safe_room": {
 		Kind: "server",
 		Fields: map[attribute.Key]Field{
