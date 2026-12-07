@@ -45,6 +45,13 @@ web/                       React app, embedded in the gateway binary
 - Standard library first. A new dependency needs an ADR.
 - No package named `util`, `common`, `helpers`, or `models`.
 
+## Naming
+
+See `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`.
+
+- An engine function is a verb for the rule or calculation it performs, such as `RollBox`.
+- An access method is the business action, such as `ReleaseBox`, or what a read returns, such as `QueuedBoxes`. No `Insert`, `Update`, or `Get`, and no table or column names.
+
 ## Definition of done
 
 1. A failing test existed before the code.
@@ -89,6 +96,7 @@ Report these when you see them:
 
 - I/O or `time.Now` inside an engine
 - A business rule inside a manager or handler
+- An access method named for storage, such as `UpdateBoxStatus`
 - A third copy of the same logic
 - An event with no telemetry test
 
