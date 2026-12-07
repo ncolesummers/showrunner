@@ -17,13 +17,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
-
-	"go.yaml.in/yaml/v2"
 )
 
 const (
@@ -176,80 +173,6 @@ func TestSpanReachesOtelTraces(t *testing.T) {
 	}
 }
 
-// sloWindow parses an OpenSLO duration such as 28d.
-func sloWindow(s string) (time.Duration, error) {
-	units := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour, 'w': 7 * 24 * time.Hour}
-	if len(s) < 2 {
-		return 0, fmt.Errorf("duration %q: too short", s)
-	}
-	unit, ok := units[s[len(s)-1]]
-	if !ok {
-		return 0, fmt.Errorf("duration %q: this test knows the units m, h, d, and w", s)
-	}
-	n, err := strconv.Atoi(s[:len(s)-1])
-	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("duration %q: want a positive whole number before the unit", s)
-	}
-	return time.Duration(n) * unit, nil
-}
-
-// longestSLOWindow returns the longest timeWindow of the SLOs in dir.
-func longestSLOWindow(dir string) (time.Duration, error) {
-	paths, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
-	if err != nil {
-		return 0, err
-	}
-	if len(paths) == 0 {
-		return 0, fmt.Errorf("no SLO files in %s", dir)
-	}
-	var longest time.Duration
-	for _, path := range paths {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return 0, err
-		}
-		var slo struct {
-			Spec struct {
-				TimeWindow []struct {
-					Duration string `yaml:"duration"`
-				} `yaml:"timeWindow"`
-			} `yaml:"spec"`
-		}
-		if err := yaml.Unmarshal(content, &slo); err != nil {
-			return 0, fmt.Errorf("%s: %w", path, err)
-		}
-		if len(slo.Spec.TimeWindow) == 0 {
-			return 0, fmt.Errorf("%s: no timeWindow", path)
-		}
-		for _, w := range slo.Spec.TimeWindow {
-			d, err := sloWindow(w.Duration)
-			if err != nil {
-				return 0, fmt.Errorf("%s: %w", path, err)
-			}
-			longest = max(longest, d)
-		}
-	}
-	return longest, nil
-}
-
-var ttlPattern = regexp.MustCompile(`TTL toDateTime\(Timestamp\) \+ toInterval(Day|Hour)\((\d+)\)`)
-
-// tableTTL reads the retention out of a table's engine_full.
-func tableTTL(engine string) (time.Duration, error) {
-	m := ttlPattern.FindStringSubmatch(engine)
-	if m == nil {
-		return 0, fmt.Errorf("no TTL on Timestamp in days or hours in %q", engine)
-	}
-	n, err := strconv.Atoi(m[2])
-	if err != nil {
-		return 0, err
-	}
-	if m[1] == "Day" {
-		return time.Duration(n) * 24 * time.Hour, nil
-	}
-	return time.Duration(n) * time.Hour, nil
-}
-
 // TestTraceRetentionCoversSLOWindows reads the TTL from the table, not from
 // the Collector's configuration, because the table is what the SLI queries
 // read. The exporter sets the TTL only when it creates the table, so a volume
@@ -268,6 +191,9 @@ func TestTraceRetentionCoversSLOWindows(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read the table definition: %v. Is the stack up? Run make up", err)
 	}
+	if engine == "" {
+		t.Fatal("otel_traces is not in the current database. Did the Collector start? Run make up")
+	}
 	got, err := tableTTL(engine)
 	if err != nil {
 		t.Fatalf("otel_traces: %v", err)
@@ -275,62 +201,6 @@ func TestTraceRetentionCoversSLOWindows(t *testing.T) {
 	if want := window + retentionMargin; got < want {
 		t.Errorf("otel_traces keeps spans for %s, want at least %s: the longest SLO window, %s, plus %s",
 			got, want, window, retentionMargin)
-	}
-}
-
-func TestTableTTL(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name    string
-		engine  string
-		want    time.Duration
-		wantErr bool
-	}{
-		{name: "days", engine: "MergeTree PARTITION BY toDate(Timestamp) TTL toDateTime(Timestamp) + toIntervalDay(35) SETTINGS x = 1", want: 35 * 24 * time.Hour},
-		{name: "hours", engine: "MergeTree TTL toDateTime(Timestamp) + toIntervalHour(36)", want: 36 * time.Hour},
-		{name: "no ttl", engine: "MergeTree ORDER BY (ServiceName)", wantErr: true},
-		{name: "ttl on another column", engine: "MergeTree TTL toDateTime(Start) + toIntervalDay(35)", wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := tableTTL(tt.engine)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("tableTTL() error = %v, wantErr %v", err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("tableTTL() = %s, want %s", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSLOWindow(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		in      string
-		want    time.Duration
-		wantErr bool
-	}{
-		{in: "28d", want: 28 * 24 * time.Hour},
-		{in: "4w", want: 28 * 24 * time.Hour},
-		{in: "90m", want: 90 * time.Minute},
-		{in: "1M", wantErr: true},
-		{in: "d", wantErr: true},
-		{in: "-3d", wantErr: true},
-		{in: "", wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.in, func(t *testing.T) {
-			t.Parallel()
-			got, err := sloWindow(tt.in)
-			if (err != nil) != tt.wantErr {
-				t.Fatalf("sloWindow(%q) error = %v, wantErr %v", tt.in, err, tt.wantErr)
-			}
-			if got != tt.want {
-				t.Errorf("sloWindow(%q) = %s, want %s", tt.in, got, tt.want)
-			}
-		})
 	}
 }
 
