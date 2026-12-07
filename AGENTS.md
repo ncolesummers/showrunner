@@ -62,8 +62,8 @@ web/                       React app, embedded in the gateway binary
 
 ## Telemetry
 
-- One wide event per unit of work per service, carried on the root span.
-- Add a field for anything you would group or filter by. Keys are `snake_case`.
+- One wide event per unit of work per service, carried on the service's entry span. See `docs/adr/0002-wide-event-conventions.md`.
+- Add a field for anything you would group or filter by. Name it domain first, such as `box.release.latency_ms`, with `snake_case` within each level. A field the OpenTelemetry semantic conventions define, such as `http.route`, keeps its own name.
 - Log with `slog` and pass the context.
 
 ## Pull requests
