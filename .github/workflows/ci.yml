@@ -26,6 +26,10 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make tools
+      # Before the stack starts, so a unit test that needs it fails here.
+      - run: make test
+      # make check runs the integration tests, which need the local stack.
+      - run: make up
       - run: make check
 
   vuln:
