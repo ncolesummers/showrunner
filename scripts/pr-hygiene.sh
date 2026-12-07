@@ -8,9 +8,9 @@ set -euo pipefail
 PR_BODY="${PR_BODY:-}"
 PR_LABELS="${PR_LABELS:-}"
 
-SOFT_CAP=200
-HARD_CAP=400
-MAX_WORDS=100
+SOFT_CAP=400
+HARD_CAP=800
+MAX_WORDS=200
 
 status=0
 out="${GITHUB_OUTPUT:-/dev/null}"
@@ -23,10 +23,24 @@ error() {
 	status=1
 }
 
-# Size. Tests, generated code, and lockfiles do not count.
+# Size. Tests, generated code, and lockfiles do not count. A Go file is
+# generated when a line before its package clause is Go's
+# "// Code generated ... DO NOT EDIT." comment, in the head commit or, for a
+# deleted file, the base. Renames count as a delete and an add.
 export EXCLUDED='(^|/)(go\.sum|package-lock\.json|pnpm-lock\.yaml)$|_test\.go$|\.sql\.go$|_gen\.go$|\.pb\.go$|(^|/)testdata/|\.test\.tsx?$|\.snap$'
-lines="$(git diff --numstat "$range" |
-	awk -F'\t' '$3 !~ ENVIRON["EXCLUDED"] && $1 != "-" { n += $1 + $2 } END { print n + 0 }')"
+header() { git show "$1" 2>/dev/null | sed '/^package /q' || true; }
+generated=""
+while IFS= read -r f; do
+	head_of="$(header "${HEAD_SHA}:${f}")"
+	[ -n "$head_of" ] || head_of="$(header "${BASE_SHA}:${f}")"
+	if grep -qE '^// Code generated .* DO NOT EDIT\.$' <<<"$head_of"; then
+		generated+="${f}"$'\n'
+	fi
+done < <(git diff --name-only --no-renames "$range" -- '*.go')
+export GENERATED="$generated"
+lines="$(git diff --numstat --no-renames "$range" |
+	awk -F'\t' 'BEGIN { split(ENVIRON["GENERATED"], g, "\n"); for (i in g) gen[g[i]] = 1 }
+		$3 !~ ENVIRON["EXCLUDED"] && !($3 in gen) && $1 != "-" { n += $1 + $2 } END { print n + 0 }')"
 
 if [ "$lines" -gt "$HARD_CAP" ] && [[ ",${PR_LABELS}," != *",large-ok,"* ]]; then
 	error "This PR changes ${lines} lines (limit ${HARD_CAP}). Split it, or add the large-ok label."
