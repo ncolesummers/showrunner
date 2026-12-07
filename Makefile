@@ -29,7 +29,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check check
+.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check registry-gen registry-drift check
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -88,4 +88,16 @@ registry-check: ## Check the telemetry registry against its policies
 			--diagnostic-format json --diagnostic-stdout 2>/dev/null || true; } \
 		| grep -o '"id": "showrunner_[a-z_]*"' | sed 's/"id": "\(.*\)"/\1/' | LC_ALL=C sort)
 
-check: fmt-check lint cover docs-lint registry-check ## Everything CI runs
+WIDEEVENT := internal/platform/telemetry/wideevent
+
+registry-gen: ## Regenerate Go code from the telemetry registry
+	weaver registry generate --v2 -r $(REGISTRY) -t telemetry/templates go $(WIDEEVENT)
+	gofmt -w $(WIDEEVENT)/wideevent.go
+
+registry-drift: ## Fail if the generated Go code differs from the registry
+	tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
+	weaver registry generate --v2 -r $(REGISTRY) -t telemetry/templates go "$$tmp" && \
+	gofmt -w "$$tmp/wideevent.go" && \
+	diff -u $(WIDEEVENT)/wideevent.go "$$tmp/wideevent.go"
+
+check: fmt-check lint cover docs-lint registry-check registry-drift ## Everything CI runs
