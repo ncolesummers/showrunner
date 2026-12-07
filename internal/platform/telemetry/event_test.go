@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -269,6 +270,19 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 	return &logs
 }
 
+// catching runs next and keeps what it panicked with, as net/http would.
+func catching(recovered *any, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() { *recovered = recover() }()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func isAbort(recovered any) bool {
+	err, ok := recovered.(error)
+	return ok && errors.Is(err, http.ErrAbortHandler)
+}
+
 func TestHandlerRecoversPanic(t *testing.T) {
 	want := contract{event: "loot.open_box", subsystem: "loot", outcome: "error", errorType: "panic", exception: "panic"}
 
@@ -276,6 +290,7 @@ func TestHandlerRecoversPanic(t *testing.T) {
 		name       string
 		handler    http.HandlerFunc
 		wantStatus int
+		wantAbort  bool
 	}{
 		{
 			name:       "before a write",
@@ -283,20 +298,27 @@ func TestHandlerRecoversPanic(t *testing.T) {
 			wantStatus: http.StatusInternalServerError,
 		},
 		{
+			// The client already has part of a response. Ending it cleanly
+			// would make it look whole, so the connection must be dropped.
 			name: "after the header",
 			handler: func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(http.StatusAccepted)
 				panic("crawler c_1 has no box")
 			},
 			wantStatus: http.StatusAccepted,
+			wantAbort:  true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			logs := captureLogs(t)
-			response, span := serve(t, Handler("loot.open_box", tt.handler))
+			var recovered any
+			response, span := serve(t, catching(&recovered, Handler("loot.open_box", tt.handler)))
 			if response.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", response.Code, tt.wantStatus)
+			}
+			if tt.wantAbort != isAbort(recovered) || (!tt.wantAbort && recovered != nil) {
+				t.Errorf("Handler panicked with %v, want abort = %t", recovered, tt.wantAbort)
 			}
 			checkContract(t, span, want)
 			// The panic value can hold anything, so it goes to the log and
@@ -310,22 +332,55 @@ func TestHandlerRecoversPanic(t *testing.T) {
 	}
 }
 
+// An abort is how a handler stops on purpose, so it is not a panic class.
 func TestHandlerPassesOnAbort(t *testing.T) {
 	logs := captureLogs(t)
 	var recovered any
-	_, span := serve(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		defer func() { recovered = recover() }()
-		Handler("loot.open_box", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-			panic(http.ErrAbortHandler)
-		})).ServeHTTP(w, r)
-	}))
-	if err, ok := recovered.(error); !ok || !errors.Is(err, http.ErrAbortHandler) {
+	_, span := serve(t, catching(&recovered, Handler("loot.open_box", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic(http.ErrAbortHandler)
+	}))))
+	if !isAbort(recovered) {
 		t.Errorf("recovered %v, want http.ErrAbortHandler", recovered)
 	}
-	checkContract(t, span, contract{event: "loot.open_box", subsystem: "loot", outcome: "error", errorType: "panic", exception: "panic"})
+	checkContract(t, span, contract{event: "loot.open_box", subsystem: "loot", outcome: "error", errorType: "aborted", exception: "handler aborted"})
 	if logs.Len() != 0 {
 		t.Errorf("an abort was logged:\n%s", logs)
 	}
+}
+
+// plainWriter is a ResponseWriter that cannot flush.
+type plainWriter struct{ header http.Header }
+
+func (w plainWriter) Header() http.Header       { return w.header }
+func (plainWriter) Write(p []byte) (int, error) { return len(p), nil }
+func (plainWriter) WriteHeader(int)             {}
+
+func TestStatusWriterFlush(t *testing.T) {
+	t.Parallel()
+
+	t.Run("not supported underneath", func(t *testing.T) {
+		t.Parallel()
+		w := &statusWriter{ResponseWriter: plainWriter{header: http.Header{}}}
+		if err := http.NewResponseController(w).Flush(); !errors.Is(err, http.ErrNotSupported) {
+			t.Errorf("Flush error = %v, want http.ErrNotSupported", err)
+		}
+		w.Flush() // must not panic
+		if w.status != 0 {
+			t.Errorf("status = %d after a flush that sent nothing, want 0", w.status)
+		}
+	})
+
+	t.Run("supported underneath", func(t *testing.T) {
+		t.Parallel()
+		recorder := httptest.NewRecorder()
+		w := &statusWriter{ResponseWriter: recorder}
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Errorf("Flush error = %v", err)
+		}
+		if !recorder.Flushed || w.status != http.StatusOK {
+			t.Errorf("flushed = %t, status = %d, want true and 200", recorder.Flushed, w.status)
+		}
+	})
 }
 
 func TestReportErrorOutsideHandler(t *testing.T) {
@@ -428,6 +483,23 @@ func TestRunJobPassesOnPanic(t *testing.T) {
 		t.Errorf("recovered %v, want the job's panic value", recovered)
 	}
 	checkContract(t, span, contract{event: "floors.collapse_floor", subsystem: "floors", outcome: "error", errorType: "panic", exception: "panic"})
+}
+
+// runtime.Goexit ends the goroutine without a return or a panic. The outcome
+// is a required field, so the span must still get one.
+func TestRunJobRecordsGoexit(t *testing.T) {
+	span := exportedSpan(t, func() {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			_ = RunJob(t.Context(), "floors.collapse_floor", func(context.Context) error {
+				runtime.Goexit()
+				return nil
+			})
+		}()
+		<-done
+	})
+	checkContract(t, span, contract{event: "floors.collapse_floor", subsystem: "floors", outcome: "error", errorType: "unclassified", exception: "job exited without returning"})
 }
 
 // A span ended by a bare defer while a panic unwinds would get the panic

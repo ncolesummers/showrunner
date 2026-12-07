@@ -21,6 +21,10 @@ type ErrorType string
 const (
 	// ErrorPanic is a unit of work that panicked.
 	ErrorPanic ErrorType = "panic"
+	// ErrorAborted is a handler that stopped itself with http.ErrAbortHandler.
+	// It is its own class, so an SLI can leave out an abort that only means
+	// the client went away.
+	ErrorAborted ErrorType = "aborted"
 	// ErrorUnclassified is a failure that nothing gave a class with Classify.
 	ErrorUnclassified ErrorType = "unclassified"
 )

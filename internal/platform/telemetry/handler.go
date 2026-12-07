@@ -11,8 +11,12 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// errUnreported is the exception on a 5xx whose handler reported no error.
-var errUnreported = errors.New("5xx response with no reported error")
+var (
+	// errUnreported is the exception on a 5xx whose handler reported no error.
+	errUnreported = errors.New("5xx response with no reported error")
+	// errAborted is the exception for a handler that stopped itself.
+	errAborted = Classify(ErrorAborted, errors.New("handler aborted"))
+)
 
 // Handler makes the request's entry span the wide event named event. It goes
 // inside the otelhttp wrap, around one route's handler, and sets the contract
@@ -22,11 +26,18 @@ var errUnreported = errors.New("5xx response with no reported error")
 // else is ok. On a 5xx the error passed to ReportError gives error.type and
 // the exception event.
 //
-// Handler recovers a panic, records it as an error, logs the value and the
-// stack, and answers 500 if nothing was sent yet. Without that, otelhttp
-// would never see a status code. It passes http.ErrAbortHandler on. The log
-// line goes to the default slog logger, so a service that builds its own
-// logger calls slog.SetDefault.
+// Handler recovers a panic, records it as an error, and logs the value and
+// the stack to the default slog logger, so a service that builds its own
+// logger calls slog.SetDefault. What the client sees depends on what was sent:
+//
+//   - Nothing yet: Handler answers 500. Without that, otelhttp would never
+//     see a status code.
+//   - Part of a response: Handler panics with http.ErrAbortHandler, so
+//     net/http drops the connection and the client can tell the response
+//     broke. That span has no status code.
+//
+// A handler's own http.ErrAbortHandler is passed on, recorded as an error of
+// class ErrorAborted, and not logged.
 //
 // The ResponseWriter a handler gets supports Flush and
 // http.ResponseController. It does not pass on http.Hijacker or
@@ -41,14 +52,16 @@ func Handler(event string, next http.Handler) http.Handler {
 		rw := &statusWriter{ResponseWriter: w}
 		defer func() {
 			if v := recover(); v != nil {
-				fail(span, errPanic)
 				if err, ok := v.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+					fail(span, errAborted)
 					panic(v)
 				}
+				fail(span, errPanic)
 				slog.ErrorContext(ctx, "handler panicked", "event", event, "panic", v, "stack", string(debug.Stack()))
-				if rw.status == 0 {
-					rw.WriteHeader(http.StatusInternalServerError)
+				if rw.status != 0 {
+					panic(http.ErrAbortHandler)
 				}
+				rw.WriteHeader(http.StatusInternalServerError)
 				return
 			}
 			if rw.status < http.StatusInternalServerError {
@@ -121,11 +134,16 @@ func (w *statusWriter) Write(p []byte) (int, error) {
 }
 
 // Flush keeps a handler's w.(http.Flusher) working.
-func (w *statusWriter) Flush() {
-	if f, ok := w.ResponseWriter.(http.Flusher); ok {
+func (w *statusWriter) Flush() { _ = w.FlushError() }
+
+// FlushError is what http.ResponseController calls. It returns
+// http.ErrNotSupported when the writer underneath cannot flush.
+func (w *statusWriter) FlushError() error {
+	err := http.NewResponseController(w.ResponseWriter).Flush()
+	if err == nil {
 		w.sent()
-		f.Flush()
 	}
+	return err
 }
 
 // Unwrap lets http.ResponseController reach the writer underneath.
