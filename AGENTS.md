@@ -50,7 +50,7 @@ web/                       React app, embedded in the gateway binary
 See `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`.
 
 - An engine function is a verb for the rule or calculation it performs, such as `RollBox`.
-- An access method is the business action, such as `ReleaseBox`, or what a read returns, such as `QueuedBoxes`. No `Insert`, `Update`, or `Get`, and no table or column names.
+- An access method is the business action, such as `ReleaseBox`, or what a read returns, such as `QueuedBoxes`. No storage verbs, such as `Insert`, `Update`, or `Get`, and no column in the name, such as `Status` in `UpdateBoxStatus`.
 
 ## Definition of done
 

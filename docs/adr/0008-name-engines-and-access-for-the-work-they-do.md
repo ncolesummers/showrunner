@@ -21,7 +21,7 @@ The rules cover Go identifiers. An issue or a sentence can still say "the box en
 
 These rules cover the exported functions and types of an `engine/` package.
 
-- A function is a verb phrase for the rule or calculation it performs, such as `RollBox` or `JudgeBid`.
+- A function, or a method on an engine type, is a verb phrase for the rule or calculation it performs, such as `RollBox` or `JudgeBid`.
 - A type that carries values in or out is a noun from the journey, such as `Tier`.
 - No name repeats the layer. `engine.BoxEngine` says engine twice and nothing about the work.
 
@@ -30,8 +30,8 @@ These rules cover the exported functions and types of an `engine/` package.
 These rules cover the methods of the interface a manager declares for its storage, and the methods of `access/` that satisfy it. The interface lives in `manager/`, because interfaces live with the consumer.
 
 - A write is the business action, verb then object, in the journey's words: `QueueBox`, `ReleaseBox`, `OpenBox`, `EnterSafeRoom`, `LeaveSafeRoom`.
-- No write is named for storage. That rules out `Insert`, `Update`, `Upsert`, `Delete`, `Select`, `Save`, and `Set`, and any table or column name, as in `UpdateBoxStatus`.
-- A read is named for what it returns, as the manager would ask for it: `QueuedBoxes`, `OpenVisit`. It has no `Get` prefix and no `By` and a column as a suffix.
+- No write is named for storage. That rules out the verbs `Insert`, `Update`, `Upsert`, `Delete`, `Select`, `Save`, and `Set`, and a column in the name, such as `Status` in `UpdateBoxStatus`.
+- A read is named for what it returns, as the manager would ask for it: `QueuedBoxes`, `CurrentVisit`. It does not start with `Get`, and it does not end with a column, as `BoxesByStatus` does.
 - sqlc query names are generated code inside `access/`. The Postgres access ADR, #97, decides those.
 
 ### Not covered
@@ -41,7 +41,7 @@ Managers, subsystem names, and the words a journey uses. Event names stay with A
 ## Consequences
 
 - One action reads the same at every layer: the wide event `loot.release_box`, the access method `ReleaseBox`, and the domain event `loot.box_released`.
-- An access method can make only the change its name says. `ReleaseBox` cannot set an arbitrary status, so the manager has no status logic to get wrong.
+- An access method can make only the change its name says. A caller of `ReleaseBox` cannot pass an arbitrary status.
 - An access interface has one method per action, not a few general ones. It is longer, and so is its hand-written fake.
 - Review enforces this, not a tool. ADR 1 prefers tools, but there is no engine or access code yet to try a lint rule against. AGENTS.md gains a line in its report list. A lint rule can follow in its own PR.
 - Issues #105, #139, and #143 name their engines by a noun: box, rule, and bid. Their titles stay, and their Go identifiers follow this ADR.
