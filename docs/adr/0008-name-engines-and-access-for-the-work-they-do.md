@@ -32,7 +32,7 @@ These rules cover the methods of the interface a manager declares for its storag
 - A write is the business action, verb then object, in the journey's words: `QueueBox`, `ReleaseBox`, `OpenBox`, `EnterSafeRoom`, `LeaveSafeRoom`.
 - No write is named for storage. That rules out the verbs `Insert`, `Update`, `Upsert`, `Delete`, `Select`, `Save`, and `Set`, and a column in the name, such as `Status` in `UpdateBoxStatus`.
 - A read is named for what it returns, as the manager would ask for it: `QueuedBoxes`, `CurrentVisit`. It does not start with `Get`, and it does not end with a column, as `BoxesByStatus` does.
-- sqlc query names are generated code inside `access/`. The Postgres access ADR, #97, decides those.
+- sqlc query names are generated code inside `access/`. ADR 9 decides those.
 
 ### Not covered
 

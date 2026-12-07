@@ -9,7 +9,7 @@ ADR 1 gives each subsystem an `access/` package that owns its Postgres schema. N
 - ADR 7 runs one Postgres server and leaves how subsystems divide it to the first migration.
 - ADR 8 leaves the names of sqlc queries to this ADR.
 
-`plan.md` names `pgx` and `sqlc`, and says "Postgres per subsystem". AGENTS.md wants an ADR for each new dependency, and ADR 1 wants a tool to enforce structure, not a document.
+The project plan, a working note that is not in the repo, names `pgx` and `sqlc`, and says "Postgres per subsystem". AGENTS.md wants an ADR for each new dependency, and ADR 1 wants a tool to enforce structure, not a document.
 
 A probe on 2026-12-06 ran against the Postgres 18.7 of the local stack, with pgx v5.13.0, goose v3.30.2, and sqlc v1.31.1 on arm64. Results marked as tested come from it.
 
@@ -32,7 +32,7 @@ The server has one database, `showrunner`. Each subsystem gets one Postgres sche
 sqlc v1.31.1 generates the query code. `make tools` installs it at that version.
 
 - One `sqlc.yaml` at the root has an entry per subsystem. Queries live in `access/queries/`, and the generated code goes into the `access` package itself.
-- Every generated file ends in `.sql.go`, the name `.gitattributes` and the PR size check already treat as generated. Tested: `output_db_file_name` and `output_models_file_name` rename the two files that would otherwise be `db.go` and `models.go`.
+- Every generated file ends in `.sql.go`, the name `.gitattributes` and the PR size check already treat as generated. Tested: five `output_*_file_name` settings rename the files that would otherwise be `db.go`, `models.go`, `querier.go`, `copyfrom.go`, and `batch.go`. The drift check compares `.sql.go` files only, so each entry sets all five.
 - `timestamptz` maps to `time.Time`, and to `*time.Time` when nullable. A `uuid` stays `pgtype.UUID`, because a UUID type of our own choosing would be another dependency.
 - Generated types stay inside `access/`. A hand-written type there satisfies the manager's interface and converts to the subsystem's own types.
 - A sqlc query that is the whole of an access method takes that method's name, as ADR 8 writes it: `ReleaseBox`, `QueuedBoxes`. A query that is one step of a method is named the same way, for what the step does. The storage verbs ADR 8 rules out are ruled out here too.
@@ -70,12 +70,12 @@ An access test has the `integration` build tag and runs against the local stack.
 
 ## Rejected
 
-- A database per subsystem, as `plan.md` has it: a schema gives the same boundary with one pool target and one set of credentials until #129. A test would need `CREATE DATABASE`, which cannot run in a transaction.
+- A database per subsystem, as the plan has it: a schema gives the same boundary with one pool target and one set of credentials until #129. A test would need `CREATE DATABASE`, which cannot run in a transaction.
 - A runner of our own: tested, about 200 lines on pgx with no new module. It had no way to run a statement outside a transaction, no status command, and no way to migrate as a separate step of a deploy, which #116 is likely to want. Each of those would be ours to build.
 - `golang-migrate`: tested, it adds two modules. Its files come in up and down pairs, and the down half would go unused.
 - `tern`: tested, it adds twelve modules, most of them for templates in SQL files.
 - `database/sql` with pgx as its driver, for queries: it hides `pgxpool` and the pgx types sqlc generates for. goose takes a `database/sql` handle, so `Migrate` opens one through pgx's `stdlib` package and closes it when it returns.
-- An ORM: `plan.md` rules it out, and a query would stop being a reviewed line of SQL.
+- An ORM: the plan rules it out, and a query would stop being a reviewed line of SQL.
 
 ## Consequences
 
@@ -89,5 +89,5 @@ An access test has the `integration` build tag and runs against the local stack.
 - Running migrations at startup means a migration has to work with the previous version of the code, which is still serving during a rollout. It also means the service's role can change its own schema. #116 and #129 can move that to a separate step.
 - Until #129, every subsystem connects as the one development user. Only sqlc stops a query from crossing schemas, and a query written by hand against pgx is not checked.
 - Only integration tests reach access code and `Migrate`, so the coverage floor is computed from a run that includes them. Tested: without them `Migrate` took the total from 92.7% to 58.7%, under the floor of 83%. With them it stayed above the floor. So `make check` needs the local stack, and CI starts it first. #84 makes that change.
-- `plan.md` also names `testcontainers-go`. ADR 7 already rejected it.
+- The plan also names `testcontainers-go`. ADR 7 already rejected it.
 - `.golangci.yml` already keeps pgx out of `engine/`.
