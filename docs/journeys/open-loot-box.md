@@ -39,7 +39,7 @@ Fields in bold feed the loot delivery SLI.
 - **Good event:** the box has an attempt with `showrunner.outcome` of `ok` and `box.release.latency_ms` of 5000 or less.
 - **Target:** 99% over a rolling 28 days. Placeholder until there is data.
 
-A release that `loot` never attempts emits no event, so the SLI cannot see it. JetStream redelivery turns a delayed entry into a late, bad event when `loot` recovers.
+A release that `loot` never attempts emits no event, so the SLI cannot see it. Nor can it count a release message that does not decode: that event has no `box.id`, however often JetStream redelivers it. Those events need an alert of their own, which does not exist yet (#66). JetStream redelivery turns a delayed entry into a late, bad event when `loot` recovers.
 
 For `safe_room_entry`, the latency subtracts a `crawlers` timestamp from a `loot` time, so clock skew between the two hosts lands in it. This SLI requires both hosts to sync with NTP, which keeps skew to tens of milliseconds, small next to the 5000 ms threshold. A negative `box.release.latency_ms` means the skew is worse than that and should be investigated.
 
