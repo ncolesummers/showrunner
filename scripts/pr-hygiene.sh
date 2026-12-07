@@ -8,9 +8,9 @@ set -euo pipefail
 PR_BODY="${PR_BODY:-}"
 PR_LABELS="${PR_LABELS:-}"
 
-SOFT_CAP=200
-HARD_CAP=400
-MAX_WORDS=100
+SOFT_CAP=400
+HARD_CAP=800
+MAX_WORDS=200
 
 status=0
 out="${GITHUB_OUTPUT:-/dev/null}"
@@ -23,10 +23,19 @@ error() {
 	status=1
 }
 
-# Size. Tests, generated code, and lockfiles do not count.
+# Size. Tests, generated code, and lockfiles do not count. A Go file is
+# generated when its first line is Go's "Code generated ... DO NOT EDIT." header.
 export EXCLUDED='(^|/)(go\.sum|package-lock\.json|pnpm-lock\.yaml)$|_test\.go$|\.sql\.go$|_gen\.go$|\.pb\.go$|(^|/)testdata/|\.test\.tsx?$|\.snap$'
+generated=""
+while IFS= read -r f; do
+	if git show "${HEAD_SHA}:${f}" 2>/dev/null | head -n 1 | grep -qE '^// Code generated .* DO NOT EDIT\.$'; then
+		generated+="${f}"$'\n'
+	fi
+done < <(git diff --name-only --diff-filter=d "$range" -- '*.go')
+export GENERATED="$generated"
 lines="$(git diff --numstat "$range" |
-	awk -F'\t' '$3 !~ ENVIRON["EXCLUDED"] && $1 != "-" { n += $1 + $2 } END { print n + 0 }')"
+	awk -F'\t' 'BEGIN { split(ENVIRON["GENERATED"], g, "\n"); for (i in g) gen[g[i]] = 1 }
+		$3 !~ ENVIRON["EXCLUDED"] && !($3 in gen) && $1 != "-" { n += $1 + $2 } END { print n + 0 }')"
 
 if [ "$lines" -gt "$HARD_CAP" ] && [[ ",${PR_LABELS}," != *",large-ok,"* ]]; then
 	error "This PR changes ${lines} lines (limit ${HARD_CAP}). Split it, or add the large-ok label."

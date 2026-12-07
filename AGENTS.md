@@ -69,8 +69,8 @@ web/                       React app, embedded in the gateway binary
 ## Pull requests
 
 - Use stacked PRs (`gh stack`), in order: contract, migration, engine, access, manager, UI. One reason to change per PR.
-- Aim for under 200 changed lines, not counting tests and generated code.
-- Refactors, renames, and generated code get their own PR. Tests ship with the code they cover.
+- Aim for under 400 changed lines and about ten files, not counting tests and generated code. Group changes that share one reason to change, instead of one PR per item.
+- Refactors and renames get their own PR. Generated code ships with the source it is generated from, and tests with the code they cover.
 - Every PR leaves `main` green and deployable.
 - The reviewer runs once, when a PR opens or leaves draft. Add the `re-review` label only when a change adds a decision that no review, test, or probe has seen. In that pass, fix the important findings, file nits as `debt` issues or drop them, then merge. A PR that touches a gate file waits for the owner instead.
 - After a workflow change merges, rebase open stacks onto `main` (`gh stack rebase`), then add the `re-review` label to each PR whose review was skipped. The reviewer skips a PR whose workflow file differs from `main`, and still reports success.
@@ -78,7 +78,7 @@ web/                       React app, embedded in the gateway binary
 ## Writing
 
 - Commit subject: `<area>: <lowercase imperative summary>`. 72 characters at most, no trailing period. Example: `loot: award box on floor clear`. Add a body only when the why is not obvious.
-- PR description: 100 words at most, outside the Evidence section.
+- PR description: 200 words at most, outside the Evidence section.
 - Docs: one job per file. Say it once. No em dashes.
 
 ## Debt and priorities
