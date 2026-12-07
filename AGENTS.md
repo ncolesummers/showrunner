@@ -45,6 +45,10 @@ web/                       React app, embedded in the gateway binary
 - Standard library first. A new dependency needs an ADR.
 - No package named `util`, `common`, `helpers`, or `models`.
 
+## Naming
+
+Engine and access names follow `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`. In short: an engine function is named for the rule it performs, and an access method for the business action, never for storage. Generated sqlc query names are exempt until #97 decides them.
+
 ## Definition of done
 
 1. A failing test existed before the code.
@@ -89,6 +93,7 @@ Report these when you see them:
 
 - I/O or `time.Now` inside an engine
 - A business rule inside a manager or handler
+- A hand-written access method named for storage, such as `UpdateBoxStatus`
 - A third copy of the same logic
 - An event with no telemetry test
 
