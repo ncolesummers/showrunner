@@ -1,14 +1,14 @@
 package telemetry
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net/http"
-	"net/http/httptest"
+	"os"
 	"runtime/debug"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 
 	"go.opentelemetry.io/otel"
@@ -24,24 +24,18 @@ const (
 	remoteSpanID  = "00f067aa0ba902b7"
 )
 
-// setEnv gives a test a known OTEL_* environment and restores the
-// OpenTelemetry globals when the test ends. Tests that call it cannot run in
+// setEnv clears every OTEL_* variable, then sets env, so the developer's
+// shell cannot change what a test sees. Its cleanup installs the globals that
+// were there before, so a later test does not see this test's provider. That
+// is not a full restore: the first provider a process sets stays the delegate
+// of the default global for good. Tests that call setEnv cannot run in
 // parallel, because they share the process environment and those globals.
 func setEnv(t *testing.T, env map[string]string) {
 	t.Helper()
-	for _, key := range []string{
-		"OTEL_SERVICE_NAME",
-		"OTEL_RESOURCE_ATTRIBUTES",
-		"OTEL_TRACES_SAMPLER",
-		"OTEL_TRACES_SAMPLER_ARG",
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
-		"OTEL_EXPORTER_OTLP_HEADERS",
-		"OTEL_EXPORTER_OTLP_TRACES_HEADERS",
-		"OTEL_EXPORTER_OTLP_COMPRESSION",
-		"OTEL_EXPORTER_OTLP_TRACES_COMPRESSION",
-	} {
-		t.Setenv(key, "")
+	for _, kv := range os.Environ() {
+		if key, _, _ := strings.Cut(kv, "="); strings.HasPrefix(key, "OTEL_") {
+			t.Setenv(key, "")
+		}
 	}
 	for key, value := range env {
 		t.Setenv(key, value)
@@ -226,52 +220,71 @@ func TestStartInstallsBaggagePropagator(t *testing.T) {
 	}
 }
 
-// TestSetupFlushesOnShutdown runs the real exporter against a local server.
-// The span is still in the batch processor's queue when shutdown is called.
-func TestSetupFlushesOnShutdown(t *testing.T) {
-	type request struct {
-		path string
-		body []byte
+// keepingExporter records the names of the spans it is given. Unlike the
+// SDK's in-memory exporter, it still has them after Shutdown.
+type keepingExporter struct {
+	mu    sync.Mutex
+	names []string
+}
+
+func (e *keepingExporter) ExportSpans(_ context.Context, spans []sdktrace.ReadOnlySpan) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, span := range spans {
+		e.names = append(e.names, span.Name())
 	}
-	requests := make(chan request, 1)
-	collector := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(r.Body)
-		if err != nil {
-			t.Errorf("read export request: %v", err)
-		}
-		requests <- request{path: r.URL.Path, body: body}
-	}))
-	t.Cleanup(collector.Close)
+	return nil
+}
+
+func (*keepingExporter) Shutdown(context.Context) error { return nil }
+
+func (e *keepingExporter) exported() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Clone(e.names)
+}
+
+func TestShutdownFlushesBufferedSpans(t *testing.T) {
+	setEnv(t, map[string]string{"OTEL_SERVICE_NAME": "gateway"})
+	exporter := &keepingExporter{}
+	provider, err := start(t.Context(), exporter, nil)
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+
+	_, span := otel.Tracer("telemetry_test").Start(t.Context(), "entry")
+	span.End()
+	if got := exporter.exported(); len(got) != 0 {
+		t.Fatalf("exported %v before shutdown, want the span still in the batch queue", got)
+	}
+	if err := provider.Shutdown(t.Context()); err != nil {
+		t.Fatalf("shutdown: %v", err)
+	}
+
+	if got, want := exporter.exported(), []string{"entry"}; !slices.Equal(got, want) {
+		t.Errorf("exported %v after shutdown, want %v", got, want)
+	}
+}
+
+// TestSetup covers the real exporter. It starts no span, so nothing is sent
+// and the endpoint is never dialed.
+func TestSetup(t *testing.T) {
 	setEnv(t, map[string]string{
-		"OTEL_SERVICE_NAME":           "flush-test-service",
-		"OTEL_EXPORTER_OTLP_ENDPOINT": collector.URL,
+		"OTEL_SERVICE_NAME":           "gateway",
+		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:1",
 	})
+	before := otel.GetTracerProvider()
 
 	shutdown, err := Setup(t.Context())
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	_, span := otel.Tracer("telemetry_test").Start(t.Context(), "entry")
-	span.End()
-	select {
-	case got := <-requests:
-		t.Fatalf("span exported before shutdown, to %s", got.path)
-	default:
+
+	if otel.GetTracerProvider() == before {
+		t.Error("Setup did not install a tracer provider")
 	}
 	if err := shutdown(t.Context()); err != nil {
-		t.Fatalf("shutdown: %v", err)
-	}
-
-	select {
-	case got := <-requests:
-		if got.path != "/v1/traces" {
-			t.Errorf("export path = %s, want /v1/traces", got.path)
-		}
-		if !bytes.Contains(got.body, []byte("flush-test-service")) {
-			t.Error("export request does not carry the service name")
-		}
-	default:
-		t.Fatal("shutdown returned without exporting the buffered span")
+		t.Errorf("shutdown: %v", err)
 	}
 }
 

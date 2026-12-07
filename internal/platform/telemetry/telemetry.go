@@ -23,7 +23,8 @@ var ErrNoServiceName = errors.New("telemetry: OTEL_SERVICE_NAME is not set")
 
 // Setup starts tracing and installs it as the process's global tracer
 // provider and propagator. Spans go to the OTLP/HTTP endpoint that the
-// OTEL_EXPORTER_OTLP_* variables name.
+// OTEL_EXPORTER_OTLP_* variables name. It does not read OTEL_SDK_DISABLED, and
+// neither does the SDK.
 //
 // The caller runs the returned function before the process exits. It exports
 // the spans still in the queue.
