@@ -2,7 +2,7 @@
 
 The backend for an intergalactic dungeon game show. A portfolio project about open source observability: Go services, NATS, Postgres, wide structured events, and SLOs, with testing held to the same standard.
 
-Status: milestone 0, repo and gates. There is one service, `gateway`, with a health endpoint.
+Status: milestones 0 and 1 are done. The repo has its gates, and the design is written down: six user journeys, the wide events they emit, and four SLOs. No game service exists yet. There is one binary, `gateway`, with a health endpoint. Milestone 2, the platform packages, is next. The [milestones](https://github.com/ncolesummers/showrunner/milestones) hold the backlog.
 
 ## Develop
 
@@ -20,6 +20,9 @@ go run ./cmd/gateway
 
 - Rules for contributors, agents, and the automated reviewer: [AGENTS.md](AGENTS.md)
 - Decisions: [docs/adr/](docs/adr/)
+- User journeys, with their wide events and SLIs: [docs/journeys/](docs/journeys/)
+- Wide event registry, checked by Weaver: [telemetry/registry/](telemetry/registry/)
+- SLOs, as OpenSLO files: [slo/](slo/)
 
 ## One-time repo setup
 
