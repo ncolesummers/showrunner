@@ -187,6 +187,16 @@ attributes:
         - {id: server_error, value: "server_error", stability: development}
     stability: development
     brief: How identity decided a passkey sign-in.
+  - key: floor.collapse.lag_ms
+    type: int
+    stability: development
+    brief: How late the collapse started after the floor's countdown reached zero, in milliseconds.
+    examples: [120]
+  - key: floor.evacuation.crawler_count
+    type: int
+    stability: development
+    brief: Number of crawlers on a collapsed floor, each sent one evacuation message.
+    examples: [40]
 
 attribute_groups:
   - id: wide_event.contract

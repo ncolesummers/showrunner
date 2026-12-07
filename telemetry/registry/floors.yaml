@@ -1,0 +1,19 @@
+file_format: definition/2
+
+# Wide events owned by floors. Journey: docs/journeys/collapse-floor.md.
+# Presence follows the rule at the top of loot.yaml.
+spans:
+  - type: floors.collapse_floor
+    kind: internal
+    requirement_level: recommended
+    stability: development
+    brief: A scheduled run collapses one floor whose countdown reached zero.
+    note: floor.number is the job's argument.
+    name:
+      note: The constant `floors.collapse_floor`.
+    attributes:
+      - ref_group: wide_event.contract
+      - {ref: floor.number, requirement_level: required}
+      - {ref: floor.collapse.lag_ms, requirement_level: recommended}
+    entity_associations:
+      - service
