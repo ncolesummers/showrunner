@@ -34,9 +34,6 @@ spans:
           conditionally_required: If and only if the body decoded.
       - ref: passkey.sign_in.result
         requirement_level:
-          conditionally_required: If and only if identity decided the sign-in.
-      - ref: account.id
-        requirement_level:
-          conditionally_required: If and only if the passkey was found.
+          conditionally_required: If and only if identity's handler returned a response.
     entity_associations:
       - service

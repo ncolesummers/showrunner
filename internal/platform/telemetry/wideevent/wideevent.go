@@ -7,9 +7,6 @@ package wideevent
 
 import "go.opentelemetry.io/otel/attribute"
 
-// AccountIDKey is "account.id": Identifier of the account a passkey belongs to.
-const AccountIDKey = attribute.Key("account.id")
-
 // AchievementAwardAttemptKey is "achievement.award.attempt": Award attempt number, starting at 1.
 const AchievementAwardAttemptKey = attribute.Key("achievement.award.attempt")
 
@@ -130,6 +127,12 @@ var PasskeySignInResultChallengeExpired = PasskeySignInResultKey.String("challen
 // PasskeySignInResultMalformed is passkey.sign_in.result = "malformed".
 var PasskeySignInResultMalformed = PasskeySignInResultKey.String("malformed")
 
+// PasskeySignInResultRateLimited is passkey.sign_in.result = "rate_limited".
+var PasskeySignInResultRateLimited = PasskeySignInResultKey.String("rate_limited")
+
+// PasskeySignInResultServerError is passkey.sign_in.result = "server_error".
+var PasskeySignInResultServerError = PasskeySignInResultKey.String("server_error")
+
 // SafeRoomIDKey is "safe_room.id": Identifier of the safe room.
 const SafeRoomIDKey = attribute.Key("safe_room.id")
 
@@ -160,7 +163,6 @@ const SponsorIDKey = attribute.Key("sponsor.id")
 // Defined is every key the project defines. Every other key in Events comes
 // from the OpenTelemetry semantic conventions.
 var Defined = map[attribute.Key]bool{
-	AccountIDKey:                 true,
 	AchievementAwardAttemptKey:   true,
 	AchievementAwardDuplicateKey: true,
 	AchievementAwardLatencyMsKey: true,
@@ -341,7 +343,6 @@ var Events = map[string]Event{
 	"identity.finish_sign_in": {
 		Kind: "server",
 		Fields: map[attribute.Key]Field{
-			"account.id":                {Presence: Conditional, Condition: "If and only if the passkey was found."},
 			"error.type":                {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
 			"http.request.body.size":    {Presence: Recommended},
 			"http.request.method":       {Presence: Required},
@@ -350,7 +351,7 @@ var Events = map[string]Event{
 			"http.route":                {Presence: Conditional, Condition: "If and only if a route matched."},
 			"network.protocol.version":  {Presence: Recommended},
 			"passkey.challenge.id":      {Presence: Conditional, Condition: "If and only if the body decoded."},
-			"passkey.sign_in.result":    {Presence: Conditional, Condition: "If and only if identity decided the sign-in."},
+			"passkey.sign_in.result":    {Presence: Conditional, Condition: "If and only if identity\u0027s handler returned a response."},
 			"server.address":            {Presence: Recommended},
 			"showrunner.event.name":     {Presence: Required},
 			"showrunner.outcome":        {Presence: Required},
