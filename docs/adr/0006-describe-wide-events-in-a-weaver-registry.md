@@ -19,7 +19,7 @@ The event list is a Weaver registry in `telemetry/registry/`, in Weaver's `defin
 - **Presence.** ADR 2's levels map to Weaver's `requirement_level`: `required`, `conditionally_required` with the condition in words, and `recommended`. A policy fails on any other level, such as Weaver's `opt_in`, which ADR 2 does not allow. The contract fields are one attribute group that every span definition includes.
 - **Policies.** Rego policies in `telemetry/registry/policies/` enforce ADR 2. Each fails the check on one of these:
   - a field the project defines without a dot, or with a level that is not `snake_case`
-  - a type that does not match the last level's suffix
+  - a type ADR 2 does not allow, such as an array, or one that does not match the last level's suffix. A string enum counts as a string.
   - a field the project defines whose first level is any upstream namespace, so neither a new namespace nor a field inside an upstream one gets through
   - a reference to a field that holds personal data or can hold a token: `client.address`, `network.peer.*`, and `url.query`
   - a field the project defines whose name contains `token`, `secret`, or `password`
