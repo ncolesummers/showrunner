@@ -47,10 +47,7 @@ web/                       React app, embedded in the gateway binary
 
 ## Naming
 
-See `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`.
-
-- An engine function is a verb for the rule or calculation it performs, such as `RollBox`.
-- An access method is the business action, such as `ReleaseBox`, or what a read returns, such as `QueuedBoxes`. No storage verbs, such as `Insert`, `Update`, or `Get`, and no column in the name, such as `Status` in `UpdateBoxStatus`.
+Engine and access names follow `docs/adr/0008-name-engines-and-access-for-the-work-they-do.md`. In short: an engine function is named for the rule it performs, and an access method for the business action, never for storage. Generated sqlc query names are exempt until #97 decides them.
 
 ## Definition of done
 
@@ -96,7 +93,7 @@ Report these when you see them:
 
 - I/O or `time.Now` inside an engine
 - A business rule inside a manager or handler
-- An access method named for storage, such as `UpdateBoxStatus`
+- A hand-written access method named for storage, such as `UpdateBoxStatus`
 - A third copy of the same logic
 - An event with no telemetry test
 
