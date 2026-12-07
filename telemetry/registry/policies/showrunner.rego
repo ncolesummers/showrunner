@@ -65,7 +65,38 @@ deny contains finding("showrunner_ms_not_int", sprintf("'%s' ends in _ms and mus
 deny contains finding("showrunner_at_not_string", sprintf("'%s' ends in _at and must be an RFC 3339 string.", [a.key]), a.key) if {
 	some a in ours
 	endswith(last(a.key), "_at")
-	a.type != "string"
+	not string_type(a.type)
+}
+
+# An enum resolves to an object of members, not to "string", so an enum whose
+# values are all strings counts as a string.
+string_type(t) if t == "string"
+
+string_type(t) if {
+	is_object(t)
+	every m in t.members {
+		is_string(m.value)
+	}
+}
+
+int_enum(t) if {
+	is_object(t)
+	every m in t.members {
+		is_number(m.value)
+	}
+}
+
+# ADR 2 allows string, int, float, and bool, which Weaver calls string, int,
+# double, and boolean. Arrays and other types are refused.
+allowed_type(t) if t in {"int", "double", "boolean"}
+
+allowed_type(t) if string_type(t)
+
+allowed_type(t) if int_enum(t)
+
+deny contains finding("showrunner_type_not_allowed", sprintf("'%s' has type %v, and ADR 2 allows only string, int, float, and bool.", [a.key, a.type]), a.key) if {
+	some a in ours
+	not allowed_type(a.type)
 }
 
 is_id(key) if last(key) == "id"
@@ -75,7 +106,7 @@ is_id(key) if endswith(last(key), "_id")
 deny contains finding("showrunner_id_not_string", sprintf("'%s' is an identifier and must be string.", [a.key]), a.key) if {
 	some a in ours
 	is_id(a.key)
-	a.type != "string"
+	not string_type(a.type)
 }
 
 # A name that says it holds a secret is refused. A secret under an innocent

@@ -10,6 +10,14 @@ attributes:
   - {key: box.opened_at, type: int, stability: development, brief: A timestamp that is not a string.}
   - {key: box.owner_id, type: int, stability: development, brief: An identifier that is not a string.}
   - {key: box.session_token, type: string, stability: development, brief: A secret.}
+  - {key: box.tags, type: "string[]", stability: development, brief: A type ADR 2 does not allow.}
+  # Not a violation: a string enum counts as a string, so an _id enum passes.
+  - key: box.kind_id
+    type:
+      members:
+        - {id: common, value: "common", stability: development}
+    stability: development
+    brief: A string enum identifier.
 
 spans:
   - type: box.open
@@ -27,6 +35,8 @@ spans:
       - {ref: box.opened_at, requirement_level: required}
       - {ref: box.owner_id, requirement_level: required}
       - {ref: box.session_token, requirement_level: required}
+      - {ref: box.tags, requirement_level: required}
+      - {ref: box.kind_id, requirement_level: required}
       - {ref: url.query, requirement_level: recommended}
       - {ref: url.scheme, requirement_level: opt_in}
     entity_associations:
