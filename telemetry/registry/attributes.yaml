@@ -222,11 +222,16 @@ attributes:
     stability: development
     brief: Number of entries on one page of the feed.
     examples: [20]
-  - key: feed.newest_entry.age_ms
+  - key: feed.head.age_ms
     type: int
     stability: development
-    brief: Age of the newest entry on a page when feed read it, in milliseconds.
+    brief: Age of the newest entry in the feed's projection when a page was read, in milliseconds.
     examples: [1500]
+  - key: feed.entry.attempt
+    type: int
+    stability: development
+    brief: Append attempt number for one fact, starting at 1.
+    examples: [1]
 
 attribute_groups:
   - id: wide_event.contract

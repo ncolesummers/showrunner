@@ -8,19 +8,22 @@ spans:
     requirement_level: recommended
     stability: development
     brief: feed consumes a fact viewers see and appends an entry to its projection.
+    note: >-
+      feed.entry.kind is the message's ce-type header and feed.entry.attempt
+      its JetStream delivery count, so both are known even when the payload
+      does not decode.
     name:
       note: The constant `feed.append_entry`.
     attributes:
       - ref_group: wide_event.contract
-      - ref: feed.entry.kind
-        requirement_level:
-          conditionally_required: If and only if the message decoded.
+      - {ref: feed.entry.kind, requirement_level: required}
+      - {ref: feed.entry.attempt, requirement_level: required}
       - ref: feed.entry.id
         requirement_level:
-          conditionally_required: If and only if the entry was appended.
+          conditionally_required: If and only if the entry is in the projection when the attempt ends.
       - ref: feed.entry.lag_ms
         requirement_level:
-          conditionally_required: If and only if the entry was appended.
+          conditionally_required: If and only if this attempt appended the entry.
       - {ref: crawler.id, requirement_level: recommended}
       - {ref: floor.number, requirement_level: recommended}
     entity_associations:
@@ -39,8 +42,8 @@ spans:
       - ref: feed.entry.count
         requirement_level:
           conditionally_required: If and only if a page was read.
-      - ref: feed.newest_entry.age_ms
+      - ref: feed.head.age_ms
         requirement_level:
-          conditionally_required: If and only if the page has an entry.
+          conditionally_required: If and only if a page was read and the projection has an entry.
     entity_associations:
       - service

@@ -103,6 +103,9 @@ const CrawlerEvacuationAttemptKey = attribute.Key("crawler.evacuation.attempt")
 // CrawlerIDKey is "crawler.id": Identifier of the crawler.
 const CrawlerIDKey = attribute.Key("crawler.id")
 
+// FeedEntryAttemptKey is "feed.entry.attempt": Append attempt number for one fact, starting at 1.
+const FeedEntryAttemptKey = attribute.Key("feed.entry.attempt")
+
 // FeedEntryCountKey is "feed.entry.count": Number of entries on one page of the feed.
 const FeedEntryCountKey = attribute.Key("feed.entry.count")
 
@@ -115,8 +118,8 @@ const FeedEntryKindKey = attribute.Key("feed.entry.kind")
 // FeedEntryLagMsKey is "feed.entry.lag_ms": Time from the fact until feed appended its entry, in milliseconds.
 const FeedEntryLagMsKey = attribute.Key("feed.entry.lag_ms")
 
-// FeedNewestEntryAgeMsKey is "feed.newest_entry.age_ms": Age of the newest entry on a page when feed read it, in milliseconds.
-const FeedNewestEntryAgeMsKey = attribute.Key("feed.newest_entry.age_ms")
+// FeedHeadAgeMsKey is "feed.head.age_ms": Age of the newest entry in the feed's projection when a page was read, in milliseconds.
+const FeedHeadAgeMsKey = attribute.Key("feed.head.age_ms")
 
 // FloorCollapseLagMsKey is "floor.collapse.lag_ms": How late the collapse started after the floor's countdown reached zero, in milliseconds.
 const FloorCollapseLagMsKey = attribute.Key("floor.collapse.lag_ms")
@@ -212,11 +215,12 @@ var Defined = map[attribute.Key]bool{
 	BoxTierKey:                     true,
 	CrawlerEvacuationAttemptKey:    true,
 	CrawlerIDKey:                   true,
+	FeedEntryAttemptKey:            true,
 	FeedEntryCountKey:              true,
 	FeedEntryIDKey:                 true,
 	FeedEntryKindKey:               true,
 	FeedEntryLagMsKey:              true,
-	FeedNewestEntryAgeMsKey:        true,
+	FeedHeadAgeMsKey:               true,
 	FloorCollapseLagMsKey:          true,
 	FloorEvacuationCrawlerCountKey: true,
 	FloorNumberKey:                 true,
@@ -364,9 +368,10 @@ var Events = map[string]Event{
 		Fields: map[attribute.Key]Field{
 			"crawler.id":            {Presence: Recommended},
 			"error.type":            {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
-			"feed.entry.id":         {Presence: Conditional, Condition: "If and only if the entry was appended."},
-			"feed.entry.kind":       {Presence: Conditional, Condition: "If and only if the message decoded."},
-			"feed.entry.lag_ms":     {Presence: Conditional, Condition: "If and only if the entry was appended."},
+			"feed.entry.attempt":    {Presence: Required},
+			"feed.entry.id":         {Presence: Conditional, Condition: "If and only if the entry is in the projection when the attempt ends."},
+			"feed.entry.kind":       {Presence: Required},
+			"feed.entry.lag_ms":     {Presence: Conditional, Condition: "If and only if this attempt appended the entry."},
 			"floor.number":          {Presence: Recommended},
 			"showrunner.event.name": {Presence: Required},
 			"showrunner.outcome":    {Presence: Required},
@@ -378,7 +383,7 @@ var Events = map[string]Event{
 		Fields: map[attribute.Key]Field{
 			"error.type":                {Presence: Conditional, Condition: "If and only if showrunner.outcome is error."},
 			"feed.entry.count":          {Presence: Conditional, Condition: "If and only if a page was read."},
-			"feed.newest_entry.age_ms":  {Presence: Conditional, Condition: "If and only if the page has an entry."},
+			"feed.head.age_ms":          {Presence: Conditional, Condition: "If and only if a page was read and the projection has an entry."},
 			"http.request.body.size":    {Presence: Recommended},
 			"http.request.method":       {Presence: Required},
 			"http.response.body.size":   {Presence: Recommended},
