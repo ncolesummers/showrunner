@@ -29,7 +29,7 @@ WEAVER_SHA256 := 5b9d3ffdf8879b8a19d8d2310d8b3bac2d042ab792042e833721c616c72d32f
 endif
 WEAVER_TARBALL := $(BIN)/weaver-$(WEAVER_TARGET).tar.xz
 
-.PHONY: help tools hooks fmt fmt-check lint test test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
+.PHONY: help tools hooks fmt fmt-check lint test test-race test-integration cover vuln docs-lint registry-check registry-gen registry-drift check up down wipe
 
 help: ## List targets
 	@awk -F':.*## ' '/^[a-z-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -60,6 +60,11 @@ lint: ## Run linters and the TODO check
 
 test: ## Unit tests, short mode
 	go test -short ./...
+
+# The pre-push hook runs this, so it must not need the local stack. The
+# coverage floor is left to make check.
+test-race: ## Unit tests with the race detector. Needs no stack
+	go test -short -race -count=1 ./...
 
 # Code that reaches Postgres or NATS is covered only by integration tests, so
 # the coverage profile comes from this run. See ADR 9.
