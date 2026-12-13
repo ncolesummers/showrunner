@@ -6,7 +6,7 @@ Status: milestones 0 and 1 are done. The repo has its gates, and the design is w
 
 ## Develop
 
-Needs Go 1.27, Make, curl, and Docker with the Compose plugin.
+Needs Go 1.27.5 or later, Make, curl, and Docker with the Compose plugin.
 
 ```sh
 make tools hooks   # install pinned linters and git hooks
