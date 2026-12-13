@@ -25,6 +25,6 @@ pre-push:
   parallel: true
   commands:
     race:
-      run: make cover
+      run: make test-race
     vuln:
       run: make vuln
